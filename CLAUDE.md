@@ -44,7 +44,7 @@ npm run translate                         # admin/i18n from en.json
 ```
 
 There is deliberately **no `prepare` script**; `common.nogit` is `true`. The settings are pure
-JsonConfig; only the tab "Time machine" is React (`src-tab/`, own `package.json` and
+JsonConfig; only the tab "Recorder" (time machine) is React (`src-tab/`, own `package.json` and
 `node_modules`). `tasks.ts` (tsx, `@iobroker/build-tools`) installs src-tab if needed, builds it with
 vite and copies `src-tab/build/*` into `admin/`. `admin/tab.html` and `admin/assets/` are
 gitignored, so `npm run build` must run before `npm pack`.
@@ -67,7 +67,7 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/anomaly.ts` | anomaly rules, pure: `poolProfile`, `unusualValue`, `rareActivity`, `silentLimit`, `longLimit`, `isRacing`, `AnomalyTracker` (quiet time, ack) |
 | `src/lib/detector.ts` | `AnomalyDetector` behind `DetectorHost`: hourly rows, `prepare` (backfill), daily rebuild, minute check, texts en/de, `renderInfo` |
 | `src/lib/simulator.ts` | `PresenceSimulation` (timers, switching, stop) behind `SimulationHost`, `planSimulatedDay`, `renderPlan` |
-| `src-tab/` | admin tab "Time machine" (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal` |
+| `src-tab/` | admin tab "Recorder" (time machine) (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal` |
 | `tasks.ts` | build of the tab into `admin/` |
 | `src/lib/help.ts` | `HELP` (answer of `help`, for AI agents) and `COMMANDS` (all commands of `onMessage`) |
 | `src/lib/history.ts` | `getHistory`: options parsed like sql (`parseHistoryRequest`), reading with border values (`readHistory`) |

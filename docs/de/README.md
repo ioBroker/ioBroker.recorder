@@ -83,7 +83,7 @@ Datenpunkt.
 
 ## Zeitreise
 
-Der Admin-Reiter **Time machine** zeigt den Zustand jedes Raums zu jedem Zeitpunkt des
+Der Admin-Reiter **Recorder** (Zeitmaschine) zeigt den Zustand jedes Raums zu jedem Zeitpunkt des
 aufgezeichneten Zeitraums:
 
 - ein Zeitstrahl mit der Dichte der Änderungen; ziehen, klicken oder Pfeiltasten

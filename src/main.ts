@@ -223,6 +223,8 @@ class RecorderAdapter extends utils.Adapter {
     private replayStepping = false;
     /** Mirror state (own ID) by object ID, if `mirrorStates` is on */
     private readonly mirrors = new Map<string, string>();
+    /** Mirror states kept because of their `common.custom`, as last logged */
+    private mirrorsKeptNoted = '';
     /** Presence simulation, if enabled in the settings */
     private simulation: PresenceSimulation | null = null;
     /** The state that reports absence, and its last value (true: away) */
@@ -964,7 +966,7 @@ class RecorderAdapter extends utils.Adapter {
     /**
      * With `mirrorStates` a read-only copy of every recorded datapoint under `mirror.*`, which the
      * replay writes: a vis view on the mirrors becomes a time machine. Without it, the mirrors are
-     * deleted.
+     * deleted - except those with settings of other adapters (`common.custom`).
      */
     private async syncMirrors(): Promise<void> {
         const enabled = this.config.mirrorStates === true || (this.config.mirrorStates as unknown) === 'true';
@@ -973,12 +975,15 @@ class RecorderAdapter extends utils.Adapter {
             startkey: prefix,
             endkey: `${prefix}香`,
         });
-        const existing = new Set(view.rows.map(row => row.id));
+        const existing = new Map<string, ioBroker.StateObject>(view.rows.map(row => [row.id, row.value]));
         this.mirrors.clear();
         if (!enabled) {
-            if (existing.size || (await this.getObjectAsync('mirror'))) {
-                await this.delObjectAsync('mirror', { recursive: true });
-                this.log.info('Deleted the mirror states');
+            const { deleted, kept } = await this.deleteMirrors([...existing.keys()], existing);
+            if (!kept && (await this.getObjectAsync('mirror'))) {
+                await this.delObjectAsync('mirror');
+            }
+            if (deleted) {
+                this.log.info(`Deleted ${deleted} mirror states`);
             }
             return;
         }
@@ -998,16 +1003,46 @@ class RecorderAdapter extends utils.Adapter {
                 created++;
             }
         }
+        const { deleted } = await this.deleteMirrors(
+            [...existing.keys()].filter(id => !wanted.has(id)),
+            existing,
+        );
+        if (created || deleted) {
+            this.log.info(`Mirror states: ${created} created, ${deleted} deleted`);
+        }
+    }
+
+    /**
+     * Deletes mirror states that are no longer needed, but not those with settings of other adapters
+     * (`common.custom`, e.g. history, sql or influxdb): they would be lost for good with the object.
+     *
+     * @param ids the mirror states to delete (full IDs)
+     * @param objects their objects
+     */
+    private async deleteMirrors(
+        ids: string[],
+        objects: Map<string, ioBroker.StateObject>,
+    ): Promise<{ deleted: number; kept: number }> {
+        const kept: string[] = [];
         let deleted = 0;
-        for (const id of existing) {
-            if (!wanted.has(id)) {
+        for (const id of ids) {
+            const custom = objects.get(id)?.common?.custom as Record<string, unknown> | null | undefined;
+            if (custom && Object.values(custom).some(setting => !!setting)) {
+                kept.push(id);
+            } else {
                 await this.delForeignObjectAsync(id);
                 deleted++;
             }
         }
-        if (created || deleted) {
-            this.log.info(`Mirror states: ${created} created, ${deleted} deleted`);
+        const noted = kept.join(',');
+        if (kept.length && noted !== this.mirrorsKeptNoted) {
+            const list = kept.slice(0, 5).join(', ') + (kept.length > 5 ? ', ...' : '');
+            this.log.warn(
+                `${kept.length} mirror state(s) not deleted, because other adapters (e.g. history) have settings for them: ${list}. Delete them by hand if they are not needed anymore`,
+            );
         }
+        this.mirrorsKeptNoted = noted;
+        return { deleted, kept: kept.length };
     }
 
     // ---------------------------------------------------------------- presence simulation

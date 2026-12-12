@@ -3,7 +3,7 @@
     "version": "0.1.3",
     "private": true,
     "type": "module",
-    "description": "Admin tab \"Time machine\" of ioBroker.recorder, built into ../admin/tab.html by ../tasks.ts",
+    "description": "Admin tab \"Recorder\" (time machine) of ioBroker.recorder, built into ../admin/tab.html by ../tasks.ts",
     "scripts": {
         "start": "vite",
         "build": "vite build",

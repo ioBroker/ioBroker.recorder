@@ -155,17 +155,17 @@
     "adminTab": {
       "singleton": false,
       "name": {
-        "en": "Time machine",
-        "de": "Zeitmaschine",
-        "ru": "Машина времени",
-        "pt": "Máquina do tempo",
-        "nl": "Tijdmachine",
-        "fr": "Machine à remonter le temps",
-        "it": "Macchina del tempo",
-        "es": "Máquina del tiempo",
-        "pl": "Wehikuł czasu",
-        "uk": "Машина часу",
-        "zh-cn": "时光机"
+        "en": "Recorder",
+        "de": "Recorder",
+        "ru": "Recorder",
+        "pt": "Recorder",
+        "nl": "Recorder",
+        "fr": "Recorder",
+        "it": "Recorder",
+        "es": "Recorder",
+        "pl": "Recorder",
+        "uk": "Recorder",
+        "zh-cn": "Recorder"
       }
     },
     "supportedMessages": {

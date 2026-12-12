@@ -28,7 +28,7 @@ interface AppState extends GenericAppState {
     ready: boolean;
 }
 
-/** The admin tab "Time machine": `GenericApp` supplies socket, theme, language and instance */
+/** The admin tab "Recorder" (time machine): `GenericApp` supplies socket, theme, language and instance */
 export default class App extends GenericApp<GenericAppProps, AppState> {
     private api: RecorderApi | null = null;
 

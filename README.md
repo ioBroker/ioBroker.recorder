@@ -79,7 +79,7 @@ value (javascript writes it into `state.c`, e.g. `script.js.common.Light`).
 
 ## Walk into the past
 
-The admin tab **Time machine** shows the state of every room at any moment of the recorded period:
+The admin tab **Recorder** (time machine) shows the state of every room at any moment of the recorded period:
 
 - a timeline with the density of the changes; drag it, click it or use the arrow keys
 - play / pause with 1x, 10x, 60x, 600x or 3600x speed
@@ -443,6 +443,10 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The admin tab "Time machine" is called "Recorder", so that it is clear which adapter it belongs to
+* (GermanBluefox) Mirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them
+
 ### 0.3.2 (2026-11-26)
 * (GermanBluefox) Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages
 

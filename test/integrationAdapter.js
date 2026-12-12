@@ -236,5 +236,37 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.strictEqual(active?.val, false);
             });
         });
+
+        suite('Mirror states', getHarness => {
+            it('are deleted without mirrorStates, but not those with settings of other adapters', async function () {
+                this.timeout(30_000);
+                const harness = getHarness();
+                const kept = 'recorder.0.mirror.0_userdata_0_withHistory';
+                const removed = 'recorder.0.mirror.0_userdata_0_plain';
+                await harness.objects.setObjectAsync('recorder.0.mirror', {
+                    type: 'folder',
+                    common: { name: 'Mirror states for the replay' },
+                    native: {},
+                });
+                const common = { name: 'Mirror', type: 'number', role: 'value', read: true, write: false };
+                await harness.objects.setObjectAsync(kept, {
+                    type: 'state',
+                    common: { ...common, custom: { 'history.0': { enabled: true } } },
+                    native: {},
+                });
+                await harness.objects.setObjectAsync(removed, { type: 'state', common, native: {} });
+                await harness.changeAdapterConfig('recorder', { native: { mirrorStates: false } });
+                await harness.startAdapterAndWait();
+
+                const end = Date.now() + 10_000;
+                while (Date.now() < end && (await harness.objects.getObjectAsync(removed))) {
+                    await wait(200);
+                }
+                assert.ok(!(await harness.objects.getObjectAsync(removed)), 'the mirror without settings is deleted');
+                const obj = await harness.objects.getObjectAsync(kept);
+                assert.ok(obj?.common?.custom?.['history.0'], 'the mirror with history settings is kept');
+                assert.ok(await harness.objects.getObjectAsync('recorder.0.mirror'), 'and so its folder');
+            });
+        });
     },
 });
