@@ -1,4 +1,8 @@
 # Older changes
+## 0.1.3 (2026-11-19)
+* (bluefox) README: description of `getSnapshot`, `getEvents` and `getTimeline`; German documentation in `docs/de/README.md`
+* (bluefox) Message `help`: describes all messages and states for an AI agent (e.g. ioBroker.pi-agent); an unknown message answers with the list of messages
+
 ## 0.1.2 (2026-11-17)
 * (bluefox) Requires admin 7.6.17 or newer
 * (bluefox) Published with npm trusted publishing (provenance)

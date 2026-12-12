@@ -443,7 +443,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.3 (2026-12-12)
 * (GermanBluefox) The admin tab "Time machine" is called "Recorder", so that it is clear which adapter it belongs to
 * (GermanBluefox) Mirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them
 
@@ -461,10 +461,6 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 * (bluefox) The script that changed a state is recorded (`state.c` of javascript and other automations): `c` in `getSnapshot` and `getEvents`, `comment: true` in `getHistory`; the journal and the tiles of the time machine name it
 * (bluefox) Declared `common.supportedMessages.help`, so AI agents (e.g. ioBroker.pi-agent) know that the instance describes its messages
 * (bluefox) `meta.sqlite` gets schema version 6 (sources with the script); after the update, version 0.1.x cannot open it any more
-
-### 0.1.3 (2026-11-19)
-* (bluefox) README: description of `getSnapshot`, `getEvents` and `getTimeline`; German documentation in `docs/de/README.md`
-* (bluefox) Message `help`: describes all messages and states for an AI agent (e.g. ioBroker.pi-agent); an unknown message answers with the list of messages
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
