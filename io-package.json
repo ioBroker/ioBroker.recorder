@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "recorder",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "news": {
+      "0.3.4": {
+        "en": "The integration tests use @iobroker/testing 6.3.4, which sets up the test installation of js-controller 8 (0.3.3 was not published because of this)",
+        "de": "Die Integrationstests nutzen @iobroker /testing 6.3.4, das die Testinstallation von JS-Controller 8 einrichtet (0.3.3 wurde daher nicht veröffentlicht)",
+        "ru": "В интеграционных тестах используется @iobroker /testing 6.3.4, который настраивает тестовую установку js-controller 8 (из-за этого версия 0.3.3 не была опубликована)",
+        "pt": "Os testes de integração usam @iobroker /testing 6.3.4, que configura a instalação do js-controller 8 (0.3.3 não foi publicado por isso)",
+        "nl": "De integratietests maken gebruik van @iobroker /testing 6.3.4, waarmee de testinstallatie van js-controller 8 wordt ingesteld (0.3.3 is daarom niet gepubliceerd)",
+        "fr": "Les tests d'intégration utilisent @iobroker /testing 6.3.4, qui configure l'installation de test de js-controller 8 (la 0.3.3 n'a pas été publiée pour cela)",
+        "it": "I test di integrazione usano @iobroker /testing 6.3.4, che imposta l'installazione di test di js-controller 8 (la 0.3.3 non è stata pubblicata per questo)",
+        "es": "Las pruebas de integración utilizan @iobroker /testing 6.3.4, que configura la instalación de prueba de js-controller 8 (la 0.3.3 no se publicó por eso)",
+        "pl": "Testy integracyjne wykorzystują @iobroker /testing 6.3.4, który konfiguruje instalację testową js-controller 8 (0.3.3 nie został opublikowany z tego powodu)",
+        "uk": "Тести інтеграції використовують @iobroker /testing 6.3.4, який налаштовує тестову установку js-controller 8 (0.3.3 не було опубліковано через це)",
+        "zh-cn": "集成测试使用 @iobroker /testing 6.3.4，它设置了 js-controller 8 的测试安装（因此未发布 0.3.3）"
+      },
       "0.3.3": {
         "en": "The admin tab \"Time machine\" is called \"Recorder\", so that it is clear which adapter it belongs to\nMirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them",
         "de": "Der Admin-Tab „Zeitmaschine“ heißt jetzt „Recorder“, damit klar ist, zu welchem Adapter er gehört\nSpiegel-States mit Einstellungen anderer Adapter (`common.custom`, z. B. history) werden nicht mehr gelöscht; eine Warnung listet sie auf",
@@ -80,19 +93,6 @@
         "pl": "README: opis `GetSnapshot`, `GetEvents` i `GetTimeline`; niemiecka dokumentacja w `docs/de/README.md`\nWiadomość „help”: opisuje wszystkie wiadomości i stany dla agenta AI (np. IOBroker.pi-Agent); nieznana wiadomość odpowiada z listą wiadomości",
         "uk": "README: опис `getSnapshot`, `getEvents` і `getTimeline`; німецька документація в `docs/de/README.md`\nПовідомлення `help`: описує всі повідомлення та стани агента AI (наприклад, IObroker.pi-Agent); невідоме повідомлення відповідає зі списком повідомлень",
         "zh-cn": "自述文件：`getSnapshot`、`getEvents` 和 `getTimeline`的描述；`docs/de/readme.md`中的德语文档\n消息 “帮助”：描述 AI 代理（例如 IOBroker.PI-Agent）的所有消息和状态；未知消息使用消息列表回答"
-      },
-      "0.1.2": {
-        "en": "Requires admin 7.6.17 or newer\nPublished with npm trusted publishing (provenance)",
-        "de": "Benötigt admin 7.6.17 oder neuer\nVeröffentlicht mit npm Trusted Publishing (Provenance)",
-        "ru": "Требуется admin 7.6.17 или новее\nОпубликовано через npm Trusted Publishing (provenance)",
-        "pt": "Requer admin 7.6.17 ou mais recente\nPublicado com npm Trusted Publishing (provenance)",
-        "nl": "Vereist admin 7.6.17 of nieuwer\nGepubliceerd met npm Trusted Publishing (provenance)",
-        "fr": "Nécessite admin 7.6.17 ou plus récent\nPublié avec npm Trusted Publishing (provenance)",
-        "it": "Richiede admin 7.6.17 o successivo\nPubblicato con npm Trusted Publishing (provenance)",
-        "es": "Requiere admin 7.6.17 o posterior\nPublicado con npm Trusted Publishing (provenance)",
-        "pl": "Wymaga admin 7.6.17 lub nowszego\nOpublikowano przez npm Trusted Publishing (provenance)",
-        "uk": "Потрібен admin 7.6.17 або новіший\nОпубліковано через npm Trusted Publishing (provenance)",
-        "zh-cn": "需要 admin 7.6.17 或更高版本\n通过 npm Trusted Publishing 发布（provenance）"
       }
     },
     "titleLang": {
