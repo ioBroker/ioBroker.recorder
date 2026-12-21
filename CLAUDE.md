@@ -129,6 +129,11 @@ the unit %, the other min and max; 0..100 is left as it is). Such an alias is a 
 both are recorded. Several aliases with read functions often point to one state (one per phase of
 an array of powers).
 
+A temperature in °F (`unit` `°F`/`℉`) is dropped if a selected sibling whose last ID part has C
+instead of F at one position is in °C (`temperatureF`/`temperatureC`, `temperature100F`/`temperature100C`
+of Shelly, `temp_f`/`temp_c`), unless the °F state was selected by include or custom setting. This
+runs before the alias step, so a °C state replaced by its alias still covers its °F twin.
+
 The type detector is the expensive part (~1 s for 40,000 states on a desktop CPU). `DeviceDetection`
 keeps its results per examined object; `onObjectChange` invalidates the object, its channel, its
 device and, for channels/devices, their direct children. The first full run yields to the event

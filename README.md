@@ -28,6 +28,10 @@ The states are selected automatically in four steps; a later one overrides an ea
 4. Include and exclude patterns, and per state "always record" / "never record" in the object
    browser (custom settings).
 
+Duplicates are left out automatically: the target of an alias that passes its value on unchanged
+(the alias is recorded), and a temperature in °F next to the same temperature in °C (e.g.
+`temperatureF` / `temperatureC` of Shelly devices). Both are recorded if selected by hand.
+
 The categories light, shading, heating and climate, windows and doors, security, switches and
 sockets, media, weather and energy can each be switched off, recorded or aggregated to 5 minute
 values. Motion and presence are **off** by default for privacy; energy is aggregated by default.
@@ -443,6 +447,9 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)
+
 ### 0.3.4 (2026-12-12)
 * (GermanBluefox) The integration tests use @iobroker/testing 6.3.4, which sets up the test installation of js-controller 8 (0.3.3 was not published because of this)
 

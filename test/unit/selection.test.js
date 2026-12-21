@@ -126,6 +126,73 @@ describe('selection', () => {
         assert.ok(!selected.has('hm-rpc.0.ABC.1.LEVEL'));
     });
 
+    it('drops a temperature in °F if the same temperature is recorded in °C', () => {
+        const objects = createObjects();
+        const add = (id, type, common = {}) =>
+            (objects[id] = { _id: id, type, common: { name: id, ...common }, native: {} });
+        const temp = (id, unit, extra = {}) =>
+            add(id, 'state', { role: 'value.temperature', type: 'number', read: true, write: false, unit, ...extra });
+        // Shelly Pro 4PM and the add-on of a Plus 2PM
+        add('shelly.0.pro4pm', 'device');
+        add('shelly.0.pro4pm.Relay0', 'channel');
+        temp('shelly.0.pro4pm.Relay0.temperatureC', '°C');
+        temp('shelly.0.pro4pm.Relay0.temperatureF', '°F');
+        add('shelly.0.plus2pm', 'device');
+        add('shelly.0.plus2pm.Ext', 'channel');
+        temp('shelly.0.plus2pm.Ext.temperature100C', '°C');
+        temp('shelly.0.plus2pm.Ext.temperature100F', '°F');
+        temp('shelly.0.plus2pm.Ext.temperature101C', '°C');
+        temp('shelly.0.plus2pm.Ext.temperature101F', '°F');
+        // only in °F: stays
+        temp('shelly.0.plus2pm.Ext.temperature102F', '°F');
+        // a °F twin whose °C state is excluded stays
+        temp('weather.0.current.temp_c', '°C');
+        temp('weather.0.current.temp_f', '°F');
+        // included by the user: stays
+        temp('shelly.0.pro4pm.Relay1.temperatureC', '°C');
+        temp('shelly.0.pro4pm.Relay1.temperatureF', '°F', {
+            custom: { 'recorder.0': { enabled: true, mode: 'always' } },
+        });
+
+        const { selected, dropped } = computeSelection(objects, config({ excludePatterns: ['weather.0.current.temp_c'] }));
+        for (const id of [
+            'shelly.0.pro4pm.Relay0.temperatureC',
+            'shelly.0.plus2pm.Ext.temperature100C',
+            'shelly.0.plus2pm.Ext.temperature101C',
+            'shelly.0.plus2pm.Ext.temperature102F',
+            'weather.0.current.temp_f',
+            'shelly.0.pro4pm.Relay1.temperatureF',
+        ]) {
+            assert.ok(selected.has(id), id);
+        }
+        for (const id of [
+            'shelly.0.pro4pm.Relay0.temperatureF',
+            'shelly.0.plus2pm.Ext.temperature100F',
+            'shelly.0.plus2pm.Ext.temperature101F',
+        ]) {
+            assert.ok(!selected.has(id), id);
+        }
+        assert.strictEqual(dropped['°F of a recorded °C state'], 3);
+    });
+
+    it('drops a °F twin also if its °C state is replaced by an alias', () => {
+        const objects = createObjects();
+        const temp = (id, unit, extra = {}) =>
+            (objects[id] = {
+                _id: id,
+                type: 'state',
+                common: { name: id, role: 'value.temperature', type: 'number', read: true, unit, ...extra },
+                native: {},
+            });
+        temp('shelly.0.plug.Relay0.temperatureC', '°C');
+        temp('shelly.0.plug.Relay0.temperatureF', '°F');
+        temp('alias.0.Plug.temperature', '°C', { alias: { id: 'shelly.0.plug.Relay0.temperatureC' } });
+        const { selected } = computeSelection(objects, config());
+        assert.ok(selected.has('alias.0.Plug.temperature'));
+        assert.ok(!selected.has('shelly.0.plug.Relay0.temperatureC'));
+        assert.ok(!selected.has('shelly.0.plug.Relay0.temperatureF'));
+    });
+
     it('takes an alias as a copy of its target only if js-controller passes the value on unchanged', () => {
         const objects = {
             'a.0.level': { type: 'state', common: { type: 'number', unit: '%', min: 0, max: 100 } },

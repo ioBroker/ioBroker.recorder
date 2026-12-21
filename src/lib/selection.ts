@@ -299,6 +299,41 @@ export function faithfulAliasTarget(
     return target;
 }
 
+function isUnit(unit: string | null, units: string[]): boolean {
+    return !!unit && units.includes(unit.replace(/\s/g, ''));
+}
+
+const FAHRENHEIT = ['°F', '℉'];
+const CELSIUS = ['°C', '℃'];
+
+/**
+ * The selected state in °C that carries the same temperature as the state `id` in °F: a sibling whose
+ * last ID part differs only by C instead of F (`temperatureF` / `temperatureC`, `temperature100F` /
+ * `temperature100C`, `temp_f` / `temp_c`).
+ */
+function celsiusTwin(id: string, dp: SelectedDp, selected: Map<string, SelectedDp>): string | null {
+    if (!isUnit(dp.unit, FAHRENHEIT)) {
+        return null;
+    }
+    const start = id.lastIndexOf('.') + 1;
+    for (let i = start; i < id.length; i++) {
+        const char = id[i];
+        if (char !== 'F' && char !== 'f') {
+            continue;
+        }
+        const twin = `${id.substring(0, i)}${char === 'F' ? 'C' : 'c'}${id.substring(i + 1)}`;
+        if (isUnit(selected.get(twin)?.unit ?? null, CELSIUS)) {
+            return twin;
+        }
+    }
+    return null;
+}
+
+/** Whether a state was selected by the user (include rule or per-state setting), not automatically */
+function selectedByUser(dp: SelectedDp): boolean {
+    return dp.reason.startsWith('Include') || dp.reason.startsWith('Custom');
+}
+
 /** A state found by the type detector */
 interface DetectedState extends Candidate {
     id: string;
@@ -626,11 +661,23 @@ export function computeSelection(
         }
     }
 
+    // Many devices (Shelly) report a temperature in °C and in °F: the °F state is the same curve. It is
+    // dropped before the aliases, so that a °C state replaced by its alias still covers its °F twin.
+    for (const [id, dp] of selected) {
+        if (selectedByUser(dp)) {
+            continue;
+        }
+        if (celsiusTwin(id, dp, selected)) {
+            selected.delete(id);
+            drop('°F of a recorded °C state');
+        }
+    }
+
     // An alias without conversion and its target carry the same values. The alias is kept (it was set up
     // by the user, with name and room), the target is dropped, unless the user asked for it explicitly.
     for (const [target, alias] of aliasTargets) {
         const dp = selected.get(target);
-        if (dp && !dp.reason.startsWith('Include') && !dp.reason.startsWith('Custom')) {
+        if (dp && !selectedByUser(dp)) {
             selected.delete(target);
             drop('covered by alias');
             const aliasDp = selected.get(alias);

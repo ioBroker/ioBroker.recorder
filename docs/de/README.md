@@ -28,6 +28,11 @@ frühere:
 4. Ein- und Ausschlussmuster sowie pro Datenpunkt "immer aufzeichnen" / "nie aufzeichnen" im
    Objektbrowser (Custom-Einstellungen).
 
+Doppelte Datenpunkte werden automatisch weggelassen: das Ziel eines Alias, der den Wert unverändert
+weitergibt (der Alias wird aufgezeichnet), und eine Temperatur in °F neben derselben Temperatur in
+°C (z. B. `temperatureF` / `temperatureC` bei Shelly-Geräten). Von Hand ausgewählt werden beide
+aufgezeichnet.
+
 Die Kategorien Licht, Beschattung, Heizung und Klima, Fenster und Türen, Sicherheit, Schalter und
 Steckdosen, Medien, Wetter und Energie lassen sich jeweils abschalten, aufzeichnen oder zu
 5-Minuten-Werten aggregieren. Bewegung und Anwesenheit sind zum Schutz der Privatsphäre
