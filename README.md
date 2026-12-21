@@ -448,7 +448,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.6 (2026-12-21)
 * (GermanBluefox) An include pattern with the full ID also records duplicates (a temperature in °F next to the one in °C, the target of an alias); before, they were left out if the automatic selection found them too. With a wildcard (`shelly.0.*`) duplicates are always left out
 
 ### 0.3.5 (2026-12-21)
@@ -463,9 +463,6 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 
 ### 0.3.2 (2026-11-26)
 * (GermanBluefox) Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages
-
-### 0.3.1 (2026-11-25)
-* (GermanBluefox) An alias that converts its value (read function, other type, scaling to or from %) does not replace its target anymore: both are recorded, and a request for the target is not answered from the alias
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
