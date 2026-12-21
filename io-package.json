@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "recorder",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "news": {
+      "0.3.5": {
+        "en": "A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)",
+        "de": "Eine Temperatur in °F wird nicht automatisch aufgezeichnet, wenn dieselbe Temperatur in °C aufgezeichnet wird (z. B. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` bei Shelly-Geräten)",
+        "ru": "Температура в °F не записывается автоматически, если та же температура записывается в °C (например, `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` устройств Shelly)",
+        "pt": "Uma temperatura em °F não é registrada automaticamente se a mesma temperatura for registrada em °C (por exemplo, `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` de dispositivos Shelly)",
+        "nl": "Een temperatuur in °F wordt niet automatisch geregistreerd als dezelfde temperatuur in °C wordt geregistreerd (bijv. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` van Shelly-apparaten)",
+        "fr": "Une température en °F n'est pas enregistrée automatiquement si la même température est enregistrée en °C (par exemple `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` des appareils Shelly)",
+        "it": "Una temperatura in °F non viene registrata automaticamente se la stessa temperatura è registrata in °C (ad es. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` dei dispositivi Shelly)",
+        "es": "Una temperatura en °F no se registra automáticamente si la misma temperatura se registra en °C (por ejemplo, `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` de los dispositivos Shelly)",
+        "pl": "Temperatura w °F nie jest rejestrowana automatycznie, jeśli ta sama temperatura jest rejestrowana w °C (np. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` urządzeń Shelly)",
+        "uk": "Температура в °F не записується автоматично, якщо та сама температура записується в °C (наприклад, `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` пристроїв Shelly)",
+        "zh-cn": "如果同一温度已以 °C 记录，则不会自动记录以 °F 为单位的温度（例如 Shelly 设备的 `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C`）"
+      },
       "0.3.4": {
         "en": "The integration tests use @iobroker/testing 6.3.4, which sets up the test installation of js-controller 8 (0.3.3 was not published because of this)",
         "de": "Die Integrationstests nutzen @iobroker/testing 6.3.4, das die Testinstallation von JS-Controller 8 einrichtet (0.3.3 wurde daher nicht veröffentlicht)",
@@ -80,19 +93,6 @@
         "pl": "Skrypt, który zmienił stan, jest rejestrowany (`state.c` javascript i innych automatyzacji): `c` w `GetSnapshot` i `GetEvents`, `comment: true` w `GetHistory`; dziennik i kafelki wehikułu czasu nazwają go\nZadeklarowano `common.supportedMessages.Help`, więc agenci AI (np. IOBroker.pi-Agent) wiedzą, że instancja opisuje swoje komunikaty\n`meta.sqlite` pobiera schemat w wersji 6 (źródła ze skryptem); po aktualizacji wersja 0.1.x nie może już go otworzyć",
         "uk": "Записується скрипт, який змінив стан (`state.c` javascript та інших автоматизацій): `c` у `getSnapshot` та `getEvents`, `comment: true` у `GetHistory`; журнал та плитки машини часу називають його\nОголошено `Common.SupportedMessages.help`, тому агенти AI (наприклад, IObroker.pi-Agent) знають, що екземпляр описує його повідомлення\n`meta.sqlite` отримує схему версії 6 (джерела зі скриптом); після оновлення версія 0.1.x більше не може її відкрити",
         "zh-cn": "记录更改状态的脚本（javascript 和其他自动化的 `state.c`）：`getSnapshot`和`getEvents`中的 `c`，`comment: true` 在 `getHistory`中；日记和时光机器的图块将其命名\n声明为 “common.supportedMessages.Help”，因此 AI 代理（例如 IOBroker.PI-Agent）知道该实例描述了其消息\n`meta.sqlite` 获取架构版本 6（脚本源代码）；更新后，版本 0.1.x 无法再打开它"
-      },
-      "0.1.3": {
-        "en": "README: description of `getSnapshot`, `getEvents` and `getTimeline`; German documentation in `docs/de/README.md`\nMessage `help`: describes all messages and states for an AI agent (e.g. ioBroker.pi-agent); an unknown message answers with the list of messages",
-        "de": "README: Beschreibung von `getSnapshot`, `getEvents` und `getTimeline`; deutsche Dokumentation in `docs/DE/README.md`\nNachricht `help`: beschreibt alle Meldungen und Status eines AI-Agenten (z. B. ioBroker.PI-Agent); eine unbekannte Nachricht gibt eine Liste an",
-        "ru": "README: описание «GetSnapshot», «GetEvents» и «GetTimeline»; документация на немецком языке в `docs/de/readme.md`\nСообщение `help`: описывает все сообщения и состояния агента ИИ (например, IOBroker.pi-agent); неизвестное сообщение отвечает списком сообщений",
-        "pt": "README: descrição de getSnapshot`, `getEvents` e `getTimeline`; documentação alemã em `docs/de/README.md`\nMensagem `help`: descreve todas as mensagens e estados de um agente de IA (ex: IOBroker.pi-Agent); uma mensagem desconhecida",
-        "nl": "README: beschrijving van `GetSnapshot`, `getEvents` en `GetTimeLine`; Duitse documentatie in `docs/de/README.md`\nBericht `help`: beschrijft alle berichten en statussen voor een AI-agent (bijv. IOBroker.pi-Agent); een onbekend bericht beantwoordt met de lijst van berichten",
-        "fr": "README : description de « GetSnapshot », « GetEvents » et « GetTimeline » ; documentation en allemand dans « Docs/de/README.md »\nMessage « help » : décrit tous les messages et états d'un agent IA (par exemple IObroker.pi-Agent) ; un message inconnu répond par la liste des messages",
-        "it": "README: descrizione di `getSnapshot`, `getEvents` e `getTimeline`; in tedesco in `docs/DE/README.md`\nMessaggio `help`: descrive tutti i messaggi e gli stati di un agente AI (ad es. IObroker.pi-agent); un messaggio sconosciuto risponde",
-        "es": "README: descripción de `GetSnapshot`, `GetEvents` y `GetTimeline`; documentación en alemán en `docs/DE/README.md`\nMensaje «ayuda»: describe todos los mensajes y estados de un agente de IA (por ejemplo, IOBroker.pi-Agent); un desconocido responde con la lista de mensajes",
-        "pl": "README: opis `GetSnapshot`, `GetEvents` i `GetTimeline`; niemiecka dokumentacja w `docs/de/README.md`\nWiadomość „help”: opisuje wszystkie wiadomości i stany dla agenta AI (np. IOBroker.pi-Agent); nieznana wiadomość odpowiada z listą wiadomości",
-        "uk": "README: опис `getSnapshot`, `getEvents` і `getTimeline`; німецька документація в `docs/de/README.md`\nПовідомлення `help`: описує всі повідомлення та стани агента AI (наприклад, IObroker.pi-Agent); невідоме повідомлення відповідає зі списком повідомлень",
-        "zh-cn": "自述文件：`getSnapshot`、`getEvents` 和 `getTimeline`的描述；`docs/de/readme.md`中的德语文档\n消息 “帮助”：描述 AI 代理（例如 IOBroker.PI-Agent）的所有消息和状态；未知消息使用消息列表回答"
       }
     },
     "titleLang": {

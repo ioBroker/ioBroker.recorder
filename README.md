@@ -447,7 +447,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.5 (2026-12-21)
 * (GermanBluefox) A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)
 
 ### 0.3.4 (2026-12-12)
@@ -462,10 +462,6 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 
 ### 0.3.1 (2026-11-25)
 * (GermanBluefox) An alias that converts its value (read function, other type, scaling to or from %) does not replace its target anymore: both are recorded, and a request for the target is not answered from the alias
-
-### 0.3.0 (2026-11-23)
-* (GermanBluefox) Added the standard commands of the shared catalog: history.aggregate (one number for a period: min, max, avg, sum, count, delta, first, last, integral, duration) and history.lastChange; getEvents and getHistory are marked as history.getEvents and history.getHistory; `help` answers also `commands` with `write` and `standard`
-* (GermanBluefox) Requires admin 7.6.20 or newer; fixed issues detected by the repository checker (#3)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
