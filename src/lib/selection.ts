@@ -329,11 +329,6 @@ function celsiusTwin(id: string, dp: SelectedDp, selected: Map<string, SelectedD
     return null;
 }
 
-/** Whether a state was selected by the user (include rule or per-state setting), not automatically */
-function selectedByUser(dp: SelectedDp): boolean {
-    return dp.reason.startsWith('Include') || dp.reason.startsWith('Custom');
-}
-
 /** A state found by the type detector */
 interface DetectedState extends Candidate {
     id: string;
@@ -562,6 +557,9 @@ export function computeSelection(
         dropped[reason] = (dropped[reason] || 0) + 1;
     };
     const aliasTargets = new Map<string, string>();
+    // States the user named one by one (include rule without wildcard or per-state setting): they are
+    // recorded even if another state carries the same values. A wildcard is no such choice.
+    const namedByUser = new Set<string>();
     let examined = 0;
 
     for (const id of keys) {
@@ -613,6 +611,9 @@ export function computeSelection(
         if (include.matches(id)) {
             take = true;
             reason ||= 'Include rule';
+            if (include.names(id)) {
+                namedByUser.add(id);
+            }
         }
         if (take && exclude.matches(id)) {
             take = false;
@@ -628,6 +629,7 @@ export function computeSelection(
             } else if (custom.mode !== 'auto') {
                 take = true;
                 reason = 'Custom: always';
+                namedByUser.add(id);
             }
         }
         if (!take) {
@@ -664,10 +666,7 @@ export function computeSelection(
     // Many devices (Shelly) report a temperature in °C and in °F: the °F state is the same curve. It is
     // dropped before the aliases, so that a °C state replaced by its alias still covers its °F twin.
     for (const [id, dp] of selected) {
-        if (selectedByUser(dp)) {
-            continue;
-        }
-        if (celsiusTwin(id, dp, selected)) {
+        if (!namedByUser.has(id) && celsiusTwin(id, dp, selected)) {
             selected.delete(id);
             drop('°F of a recorded °C state');
         }
@@ -676,8 +675,7 @@ export function computeSelection(
     // An alias without conversion and its target carry the same values. The alias is kept (it was set up
     // by the user, with name and room), the target is dropped, unless the user asked for it explicitly.
     for (const [target, alias] of aliasTargets) {
-        const dp = selected.get(target);
-        if (dp && !selectedByUser(dp)) {
+        if (selected.has(target) && !namedByUser.has(target)) {
             selected.delete(target);
             drop('covered by alias');
             const aliasDp = selected.get(alias);

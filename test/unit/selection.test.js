@@ -193,6 +193,48 @@ describe('selection', () => {
         assert.ok(!selected.has('shelly.0.plug.Relay0.temperatureF'));
     });
 
+    it('records duplicates only if an include rule names them without wildcard', () => {
+        const objects = createObjects();
+        const st = (id, unit, extra = {}) =>
+            (objects[id] = {
+                _id: id,
+                type: 'state',
+                common: { name: id, role: 'value.temperature', type: 'number', read: true, unit, ...extra },
+                native: {},
+            });
+        const celsius = 'shelly.0.plug.Relay0.temperatureC';
+        const fahrenheit = 'shelly.0.plug.Relay0.temperatureF';
+        const target = 'hm-rpc.0.ABC.1.LEVEL';
+        const alias = 'alias.0.Living.Blind.SET';
+        st(celsius, '°C');
+        st(fahrenheit, '°F');
+        // found by no automatic level, only by an include rule
+        st('0_userdata.0.raw', '', { role: 'state' });
+        st('alias.0.raw', '', { role: 'state', alias: { id: '0_userdata.0.raw' } });
+        const select = overrides => computeSelection(objects, config(overrides)).selected;
+
+        // the exact ID is a choice, also for a state that the automatic levels find as well
+        const named = select({ includePatterns: [` ${fahrenheit} `, target, '0_userdata.0.raw', 'alias.0.raw'] });
+        for (const id of [celsius, fahrenheit, target, alias, '0_userdata.0.raw', 'alias.0.raw']) {
+            assert.ok(named.has(id), id);
+        }
+        assert.ok(!named.get(alias).reason.includes('alias of'));
+
+        // a wildcard is not, whether the automatic levels find the state or not
+        for (const native of [{}, { catClimate: 'off' }]) {
+            const wild = select({ native, includePatterns: ['shelly.0.*', 'hm-rpc.0.*', '0_userdata.0.*', 'alias.0.*'] });
+            for (const id of [celsius, alias, 'alias.0.raw']) {
+                assert.ok(wild.has(id), id);
+            }
+            for (const id of [fahrenheit, target, '0_userdata.0.raw']) {
+                assert.ok(!wild.has(id), id);
+            }
+        }
+
+        // exclude wins over include
+        assert.ok(!select({ includePatterns: [fahrenheit], excludePatterns: ['*.temperatureF'] }).has(fahrenheit));
+    });
+
     it('takes an alias as a copy of its target only if js-controller passes the value on unchanged', () => {
         const objects = {
             'a.0.level': { type: 'state', common: { type: 'number', unit: '%', min: 0, max: 100 } },

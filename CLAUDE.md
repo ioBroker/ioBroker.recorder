@@ -121,7 +121,7 @@ gitignored, so `npm run build` must run before `npm pack`.
 is skipped. Room and function names are deduplicated (two enums with the same name).
 
 `system.*` and the own namespace are never selected automatically. An alias and its target carry
-the same values: the alias is kept, the target dropped (unless included manually). This holds only
+the same values: the alias is kept, the target dropped (unless named by the user, see below). This holds only
 for an alias that passes the value on unchanged (`faithfulAliasTarget()`): js-controller changes it
 by a read function (`common.alias.read`, e.g. `-val` or `val[2]`), by converting it to the type of
 the alias (boolean, number, string), and by scaling it between % and min/max (one of the two has
@@ -131,8 +131,11 @@ an array of powers).
 
 A temperature in °F (`unit` `°F`/`℉`) is dropped if a selected sibling whose last ID part has C
 instead of F at one position is in °C (`temperatureF`/`temperatureC`, `temperature100F`/`temperature100C`
-of Shelly, `temp_f`/`temp_c`), unless the °F state was selected by include or custom setting. This
-runs before the alias step, so a °C state replaced by its alias still covers its °F twin.
+of Shelly, `temp_f`/`temp_c`), unless named by the user. This runs before the alias step, so a °C
+state replaced by its alias still covers its °F twin.
+
+Named by the user (`namedByUser`, both duplicate rules): custom `always` or an include pattern without
+wildcard (`PatternList.names`). A match of a wildcard pattern is no such choice.
 
 The type detector is the expensive part (~1 s for 40,000 states on a desktop CPU). `DeviceDetection`
 keeps its results per examined object; `onObjectChange` invalidates the object, its channel, its

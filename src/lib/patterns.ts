@@ -11,9 +11,13 @@ export function patternToRegExp(pattern: string): RegExp {
 /** Matches object IDs against a list of patterns */
 export class PatternList {
     private readonly regExps: RegExp[];
+    /** The patterns without wildcard: each names exactly one object */
+    private readonly ids: Set<string>;
 
     public constructor(patterns: string[] | undefined) {
-        this.regExps = (patterns || []).filter(p => p?.trim()).map(p => patternToRegExp(p));
+        const list = (patterns || []).filter(p => p?.trim());
+        this.regExps = list.map(p => patternToRegExp(p));
+        this.ids = new Set(list.map(p => p.trim()).filter(p => !p.includes('*')));
     }
 
     public get isEmpty(): boolean {
@@ -22,5 +26,10 @@ export class PatternList {
 
     public matches(id: string): boolean {
         return this.regExps.some(r => r.test(id));
+    }
+
+    /** Whether a pattern without wildcard names this object */
+    public names(id: string): boolean {
+        return this.ids.has(id);
     }
 }

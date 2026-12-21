@@ -30,7 +30,8 @@ The states are selected automatically in four steps; a later one overrides an ea
 
 Duplicates are left out automatically: the target of an alias that passes its value on unchanged
 (the alias is recorded), and a temperature in °F next to the same temperature in °C (e.g.
-`temperatureF` / `temperatureC` of Shelly devices). Both are recorded if selected by hand.
+`temperatureF` / `temperatureC` of Shelly devices). To record such a duplicate as well, name it in an
+include pattern with its full ID or set it to "always record"; a pattern with `*` is not enough.
 
 The categories light, shading, heating and climate, windows and doors, security, switches and
 sockets, media, weather and energy can each be switched off, recorded or aggregated to 5 minute
@@ -447,6 +448,9 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) An include pattern with the full ID also records duplicates (a temperature in °F next to the one in °C, the target of an alias); before, they were left out if the automatic selection found them too. With a wildcard (`shelly.0.*`) duplicates are always left out
+
 ### 0.3.5 (2026-12-21)
 * (GermanBluefox) A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)
 

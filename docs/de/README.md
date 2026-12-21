@@ -30,8 +30,9 @@ frühere:
 
 Doppelte Datenpunkte werden automatisch weggelassen: das Ziel eines Alias, der den Wert unverändert
 weitergibt (der Alias wird aufgezeichnet), und eine Temperatur in °F neben derselben Temperatur in
-°C (z. B. `temperatureF` / `temperatureC` bei Shelly-Geräten). Von Hand ausgewählt werden beide
-aufgezeichnet.
+°C (z. B. `temperatureF` / `temperatureC` bei Shelly-Geräten). Soll ein solcher Datenpunkt trotzdem
+aufgezeichnet werden, muss er mit seiner vollen ID in einem Einschlussmuster stehen oder auf "immer
+aufzeichnen" gesetzt sein; ein Muster mit `*` genügt nicht.
 
 Die Kategorien Licht, Beschattung, Heizung und Klima, Fenster und Türen, Sicherheit, Schalter und
 Steckdosen, Medien, Wetter und Energie lassen sich jeweils abschalten, aufzeichnen oder zu
