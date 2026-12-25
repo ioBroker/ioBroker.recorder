@@ -501,7 +501,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.4.0 (2026-12-25)
 * (GermanBluefox) Added the runs: when which device was on, for how long, and what energy and money it needed, as a list in the admin tab, filtered by several rooms, functions and devices and grouped by function, room, device or day, with a donut of the shares; also for the devices that powerprint recognizes; messages `getRuns`, `getRunDevices` and `rebuildRuns`
 * (GermanBluefox) Updated packages
 
@@ -517,9 +517,6 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 ### 0.3.3 (2026-12-12)
 * (GermanBluefox) The admin tab "Time machine" is called "Recorder", so that it is clear which adapter it belongs to
 * (GermanBluefox) Mirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them
-
-### 0.3.2 (2026-11-26)
-* (GermanBluefox) Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

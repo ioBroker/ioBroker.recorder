@@ -1,4 +1,7 @@
 # Older changes
+## 0.3.2 (2026-11-26)
+* (GermanBluefox) Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages
+
 ## 0.3.1 (2026-11-25)
 * (GermanBluefox) An alias that converts its value (read function, other type, scaling to or from %) does not replace its target anymore: both are recorded, and a request for the target is not answered from the alias
 
