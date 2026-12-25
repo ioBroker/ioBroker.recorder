@@ -8,7 +8,9 @@ import type {
     TimelineAnswer,
     TimelineRequest,
 } from '../../src/lib/walk-types';
+import type { RunDevicesAnswer, RunsAnswer, RunsRequest } from '../../src/lib/run-types';
 
+export type { RunDevicesAnswer, RunEntry, RunGroup, RunGroupBy, RunsAnswer, RunSums } from '../../src/lib/run-types';
 export type {
     EventsAnswer,
     JournalEntry,
@@ -21,7 +23,7 @@ export type {
 /** A stopped instance never answers */
 const TIMEOUT = 20_000;
 
-/** The `sendTo` commands of the recorder for the time machine */
+/** The `sendTo` commands of the recorder for the tab */
 export class RecorderApi {
     public constructor(
         private readonly socket: AdminConnection,
@@ -38,6 +40,14 @@ export class RecorderApi {
 
     public timeline(request: TimelineRequest): Promise<TimelineAnswer> {
         return this.call<TimelineAnswer>('getTimeline', request);
+    }
+
+    public runs(request: RunsRequest): Promise<RunsAnswer> {
+        return this.call<RunsAnswer>('getRuns', request);
+    }
+
+    public runDevices(): Promise<RunDevicesAnswer> {
+        return this.call<RunDevicesAnswer>('getRunDevices', {});
     }
 
     /** True if the instance runs */

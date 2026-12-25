@@ -16,6 +16,9 @@ export const COMMANDS: { command: string; write: boolean; standard?: string }[] 
     { command: 'getHistory', write: false, standard: 'history.getHistory' },
     { command: 'aggregate', write: false, standard: 'history.aggregate' },
     { command: 'lastChange', write: false, standard: 'history.lastChange' },
+    { command: 'getRuns', write: false },
+    { command: 'getRunDevices', write: false },
+    { command: 'rebuildRuns', write: true },
     { command: 'getSelection', write: false },
     { command: 'getAnomalies', write: false },
     { command: 'getProfile', write: false },
@@ -33,8 +36,8 @@ export const COMMANDS: { command: string; write: boolean; standard?: string }[] 
 
 export const HELP = `ioBroker.recorder: records the relevant states of the house by itself (no setting per state) for 1 to 90
 days, every change with who made it. It answers what the house looked like at any moment, what changed and who
-did it, and what is unusual (anomaly detection); it plays a recorded day while nobody is at home (presence
-simulation).
+did it, when which device ran and what that cost, and what is unusual (anomaly detection); it plays a recorded
+day while nobody is at home (presence simulation).
 
 Times (ts, start, end): milliseconds since 1970, or a text such as "2026-11-16T20:00" = local time of the ioBroker
 host. Times in the answers are milliseconds since 1970.
@@ -72,6 +75,19 @@ catalog of ioBroker (family history): the same names, parameters and answers in 
 - lastChange {id, value?, before?}: when the state last changed (to value): {ts, val}; before: only the values
   before this time. Reason NOT_FOUND if it never had the value; only the newest 10000 stored values are searched:
   limited true = it had it already then.
+- getRuns {start?, end?, room?, func?, category?, device?, groupBy?, limit?}: when which device ran, how long, and
+  what it needed: the runs that started in the period (default the last 24 h), newest first: {runs: [{device, name,
+  room, func, start, end (null: still running), duration (ms), energy (kWh), cost, maxPower (W)}], total: {count,
+  running, duration, energy, cost}, groups?, more, currency}. A washing cycle, a light that was on, a window that
+  was open are runs. func: names of functions, e.g. "Haushaltsgeräte"; device: IDs from getRunDevices; several
+  values as a list. groupBy: room, func, device, category or day: groups = the sums of each. total and groups count
+  all runs, runs only the newest limit (default 1000). energy null: not measured; cost null: no price known.
+  estimated true: no measurement, powerprint recognized the device in the power of the house: say so to the user.
+  The runs are kept for good, longer than everything else.
+- getRunDevices: the devices with runs: {devices: [{device, name, room, func, kind, measured, active, running}],
+  kind: power, switch or estimated (from powerprint);
+  first (start of the oldest run), busy (true: the past is still being computed)}.
+- rebuildRuns: computes the runs of the recorded period anew, e.g. after other thresholds were set.
 - getSelection: every recorded state: [{id, name, room, func, category, cls, reason}]; the room names to filter
   by, reason = why it is recorded.
 - getAnomalies {start?, end?, open?, limit?}: the anomalies (default the last 7 days; open: only the open ones):
@@ -103,5 +119,6 @@ How to talk to the user:
   last ..." lastChange.
 - Only the states the recorder selected are recorded, and only for the retention (first of getTimeline). For a
   missing state say so; enableHistory records it from now on, if the user wants that.
-- ackAnomaly, enableHistory, disableHistory and simulation.enabled change something: only on the user's
+- "When did the washing machine run", "what did it cost", "how long was the light on": getRuns.
+- ackAnomaly, enableHistory, disableHistory, rebuildRuns and simulation.enabled change something: only on the user's
   request.`;

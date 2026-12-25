@@ -31,7 +31,8 @@ export interface PendingData {
     aggregates: AggregateRow[];
 }
 
-function toList(value: unknown): string[] | undefined {
+/** A filter of a request: one value or a list; `undefined`: no filter */
+export function toList(value: unknown): string[] | undefined {
     if (value === undefined || value === null || value === '') {
         return undefined;
     }

@@ -348,9 +348,64 @@ log(a.events);
 |-------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | "Wie sah es um 20:00 aus?", ein Zustand des Hauses für eine vis               | `getSnapshot`                                                                  |
 | "Was ist passiert, und wer war es?", ein Protokoll, Fragen an eine KI         | `getEvents`                                                                    |
+| "Wann lief die Waschmaschine, und was hat es gekostet?"                       | `getRuns` ([Abläufe](#abläufe-was-lief-wann-und-was-hat-es-gekostet))          |
 | ein Zeitstrahl, eine Übersicht über die Aktivität                             | `getTimeline`                                                                  |
 | der Verlauf eines Werts für ein Diagramm, aggregierte Werte                   | `getHistory`                                                                   |
 | die Vergangenheit **in Datenpunkte** abspielen (eine vis ohne eigenes Skript) | `replay.time` / `replay.speed` / `replay.active` mit den Spiegel-Datenpunkten  |
+
+## Abläufe: Was lief wann, und was hat es gekostet?
+
+Ein Ablauf ist die Zeit vom Einschalten bis zum Ausschalten: ein Waschgang, ein Licht, das an war, ein
+Fenster, das offen stand. Die Seite **Abläufe** im Admin-Reiter **Recorder** zeigt Gerät, Beginn, Ende, Dauer,
+Energie und Kosten, dazu die Summen:
+
+- Zeitraum: heute, gestern, 7 oder 30 Tage, dieser oder letzter Monat, dieses Jahr oder beliebige Tage
+- Filter nach einer oder mehreren **Funktionen**, **Räumen** und Geräten
+- gruppiert nach Funktion, Raum, Gerät oder Tag, oder als einfache Liste
+- die Anteile der Funktionen, Räume oder Geräte an Energie, Kosten oder Dauer als Donut; ein Klick öffnet die Gruppe
+
+**Welche Geräte?** Alle aufgezeichneten Geräte mit einem Raum oder einer Funktion. Ein Gerät mit Leistungsmessung
+läuft, solange es mehr als *Läuft ab* (10 W) braucht. Eine Pause, die kürzer ist als *Beendet nach* (15 Minuten),
+gehört zum Ablauf, deshalb bleibt eine Waschmaschine, die einweicht, ein Ablauf; das Ende ist der Beginn der letzten
+Pause. Lichter, Fenster, Türen und Geräte ohne Messung laufen, solange sie an oder offen sind. Solaranlagen, Batterien
+und das Netz bleiben außen vor. Ein Gerät, das tagelang läuft, wird um Mitternacht geteilt.
+
+**Geräte ohne eigenen Zähler** kommen von [powerprint](https://github.com/ioBroker/ioBroker.powerprint), wenn es installiert
+ist: Es erkennt sie in der Leistung des ganzen Hauses. Jedes dort bestätigte Gerät wird mit seinen bisherigen Abläufen
+übernommen, auch ohne Raum und Funktion; zum Gruppieren weist man diese dem Geräteobjekt
+`powerprint.0.devices.<Name>` zu. Die Energie ist geschätzt und mit "≈" markiert. Geräte mit eigenem Zähler müssen in
+powerprint als gemessene Verbraucher eingetragen sein, sonst können sie doppelt erscheinen. Die Übernahme lässt sich in
+den Einstellungen abschalten.
+
+Die **Energie** kommt vom Energiezähler des Geräts, wenn er zur Leistung passt, sonst aus der Leistung. **Kosten**
+brauchen einen Preis pro kWh in den Einstellungen: einen festen, oder einen Datenpunkt für wechselnde Preise
+(`ct/kWh` wird erkannt).
+
+Die Einstellungen stehen im Reiter **Abläufe** der Instanz, mit Ausnahmen für einzelne Geräte (andere Leistung, andere
+Pause, ignorieren). Beim ersten Start werden die Abläufe des aufgezeichneten Zeitraums aus der Aufzeichnung berechnet.
+Sie sind mit "≈" markiert: Wird die Leistung als 5-Minuten-Werte aufgezeichnet, sind die Zeiten nur auf etwa 5 Minuten
+genau. Danach zählt jeder Wert. Die Abläufe bleiben dauerhaft erhalten, auch wenn die Aufzeichnung dieser Zeit gelöscht
+wird.
+
+**Nachrichten** für Skripte, vis und KI-Agenten:
+
+```js
+const { runs, total, groups } = await sendToAsync('recorder.0', 'getRuns', {
+    start: '2026-12-01T00:00',            // Standard: die letzten 24 Stunden
+    end: '2026-12-31T23:59',
+    room: ['Bad', 'Küche'],               // auch func, category und device
+    groupBy: 'device',                    // room, func, device, category oder day
+});
+// runs:   [{ device, name, room, func, category, start, end, duration, energy, cost, maxPower }], neueste zuerst
+// total:  { count, running, duration, energy, cost }
+// groups: [{ key, name, count, running, duration, energy, cost }]
+```
+
+Dauern sind in ms, Energien in kWh. `end: null` ist ein Gerät, das noch läuft, `energy: null` eines ohne Messung,
+`cost: null` ein Ablauf ohne bekannten Preis. Ein Ablauf gehört zu dem Zeitraum, in dem er begonnen hat. `limit` (1000)
+begrenzt nur `runs`; die Summen zählen alle. Ein Gerät in zwei Räumen zählt in beiden Gruppen, in `total` aber einmal.
+`estimated: true` markiert einen Ablauf von powerprint.
+`getRunDevices` listet die Geräte, `rebuildRuns` berechnet den aufgezeichneten Zeitraum neu.
 
 ## Anwesenheitssimulation
 
@@ -438,7 +493,7 @@ der Liste aller Nachrichten.
 | Diagramme und Skripte    | `getHistory` mit denselben Optionen und derselben Aggregation (`@iobroker/aggregate`); echarts ab 6.3.0 listet alle aufgezeichneten Datenpunkte, der Objektbrowser im Admin nur die mit Eintrag in `common.custom` | Objektbrowser im Admin, echarts, Skripte                                                       |
 | Schreiben                | nur lesen: kein `storeState`, kein Ändern oder Löschen von Werten; `q` wird nicht gespeichert                                                                                                            | `storeState`, Ändern und Löschen von Werten (je nach Adapter)                                  |
 | Datenbank                | SQLite-Dateien im Datenverzeichnis der Instanz, eine pro Woche; kein Server                                                                                                                              | `history`: JSON-Dateien; `sql`: ein Datenbankserver oder SQLite; `influxdb`: ein InfluxDB-Server |
-| Darüber hinaus           | Zeitreise, Anwesenheitssimulation, Anomalieerkennung                                                                                                                                                      | -                                                                                              |
+| Darüber hinaus           | Zeitreise, Abläufe mit Kosten, Anwesenheitssimulation, Anomalieerkennung                                                                                                                                 | -                                                                                                |
 
 Der Recorder läuft neben ihnen. Langzeitarchive in voller Auflösung bleiben Aufgabe von `influxdb`
 und `sql`.
@@ -448,6 +503,7 @@ und `sql`.
 SQLite im Datenverzeichnis der Instanz (`iobroker-data/recorder.0/`):
 
 - `meta.sqlite`: Stammdaten der aufgezeichneten Datenpunkte, Quellen, Statistik
+- `runs.sqlite`: die Abläufe der Geräte, dauerhaft
 - `ev-YYYY-Www.sqlite`: Änderungen und Keyframes einer ISO-Woche (UTC)
 
 Änderungen werden im Speicher gesammelt und alle 30 Sekunden in einer Transaktion geschrieben

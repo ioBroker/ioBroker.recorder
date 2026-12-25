@@ -237,6 +237,83 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('Runs', getHarness => {
+            it('records the runs of a light and of a plug', async function () {
+                this.timeout(45_000);
+                const harness = getHarness();
+                const light = '0_userdata.0.runLight.ON';
+                const plug = '0_userdata.0.runPlug.POWER';
+                const add = async (id, common) => {
+                    await harness.objects.setObjectAsync(id, {
+                        type: 'state',
+                        common: { read: true, write: true, ...common },
+                        native: {},
+                    });
+                    await harness.states.setStateAsync(id, { val: common.type === 'boolean' ? false : 0, ack: true });
+                };
+                await add(light, { name: 'Light', type: 'boolean', role: 'switch.light' });
+                await add(plug, { name: 'Plug', type: 'number', role: 'value.power', unit: 'W' });
+                await harness.objects.setObjectAsync('enum.rooms.recorderTest', {
+                    type: 'enum',
+                    common: { name: 'Test room', members: [light, plug] },
+                    native: {},
+                });
+                await harness.changeAdapterConfig('recorder', {
+                    native: {
+                        includePatterns: [light, plug],
+                        flushInterval: 1,
+                        runs: true,
+                        runPower: 10,
+                        runPause: 0,
+                        runMin: 0,
+                        runPrice: 0.5,
+                    },
+                });
+                await harness.startAdapterAndWait();
+                await waitForState(harness, 'recorder.0.info.recordedCount', s => s?.val >= 2);
+                const sendTo = (command, message) =>
+                    new Promise(resolve => harness.sendTo('recorder.0', command, message, resolve));
+
+                // the past is computed first
+                let devices;
+                for (let i = 0; i < 50; i++) {
+                    devices = await sendTo('getRunDevices', {});
+                    if (devices.devices?.length === 2 && !devices.busy) {
+                        break;
+                    }
+                    await wait(200);
+                }
+                assert.deepStrictEqual(
+                    devices.devices?.map(d => [d.device, d.room, d.measured]).sort(),
+                    [
+                        ['0_userdata.0.runLight', 'Test room', false],
+                        ['0_userdata.0.runPlug', 'Test room', true],
+                    ],
+                    JSON.stringify(devices),
+                );
+
+                const start = Date.now();
+                await harness.states.setStateAsync(light, { val: true, ack: true });
+                await harness.states.setStateAsync(plug, { val: 3600, ack: true });
+                await wait(2000);
+                const running = await sendTo('getRuns', { start });
+                assert.strictEqual(running.total?.running, 2, JSON.stringify(running));
+                await harness.states.setStateAsync(light, { val: false, ack: true });
+                await harness.states.setStateAsync(plug, { val: 0, ack: true });
+                await wait(500);
+                const ended = await sendTo('getRuns', { start, room: ['Test room'], groupBy: 'device' });
+                assert.strictEqual(ended.total.count, 2, JSON.stringify(ended));
+                assert.strictEqual(ended.total.running, 0);
+                // 3600 W for two seconds are 2 Wh
+                assert.ok(ended.total.energy > 0.0018 && ended.total.energy < 0.003, `${ended.total.energy} kWh`);
+                assert.ok(Math.abs(ended.total.cost - ended.total.energy * 0.5) < 1e-6, `${ended.total.cost}`);
+                assert.strictEqual(ended.groups.length, 2);
+                assert.strictEqual((await sendTo('getRuns', { start, room: 'Other' })).total.count, 0);
+                assert.ok((await sendTo('getRuns', { groupBy: 'color' })).error, 'a wrong groupBy is an error');
+                assert.strictEqual((await sendTo('rebuildRuns', null)).result, 'started');
+            });
+        });
+
         suite('Mirror states', getHarness => {
             it('are deleted without mirrorStates, but not those with settings of other adapters', async function () {
                 this.timeout(30_000);

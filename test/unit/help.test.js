@@ -55,7 +55,7 @@ describe('help', () => {
         );
         assert.deepStrictEqual(
             COMMANDS.filter(c => c.write).map(c => c.command),
-            ['ackAnomaly', 'enableHistory', 'disableHistory', 'recalculate'],
+            ['rebuildRuns', 'ackAnomaly', 'enableHistory', 'disableHistory', 'recalculate'],
         );
         assert.ok(HELP.includes('standard commands of the shared'));
     });

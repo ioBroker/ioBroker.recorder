@@ -236,7 +236,15 @@
     "anoNotify": true,
     "anoInstance": "",
     "anoQuietHours": 12,
-    "anoLearnDays": 14
+    "anoLearnDays": 14,
+    "runs": true,
+    "runPower": 10,
+    "runPause": 15,
+    "runMin": 1,
+    "runPrice": 0,
+    "runPriceId": "",
+    "runPowerprint": true,
+    "runDevices": []
   },
   "objects": [],
   "instanceObjects": [

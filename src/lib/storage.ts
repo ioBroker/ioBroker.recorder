@@ -403,6 +403,18 @@ export class Storage {
         return week;
     }
 
+    /**
+     * Opens the week files that overlap `[from, to)` for several reads in a row; without it every read
+     * opens and closes them. The next write closes the ones that are not needed.
+     */
+    public openRange(from: number, to: number): void {
+        for (const file of this.listWeekFiles()) {
+            if (file.end > from && file.start < to) {
+                this.openWeek(file.start);
+            }
+        }
+    }
+
     /** Closes week files that are not the current week and were not used by the last write */
     private closeIdleWeeks(keep: Set<string>): void {
         const current = weekKey(Date.now());
@@ -950,6 +962,22 @@ export class Storage {
         return found;
     }
 
+    /** The times of the keyframes in `[from, to)`: when the instance was running */
+    public keyframeTimes(from: number, to: number): number[] {
+        const times: number[] = [];
+        this.scanWeeks(from, to, false, db => {
+            // one seek per keyframe instead of a scan over all its rows
+            const next = db.prepare('SELECT MIN(ts) AS ts FROM keyframe WHERE ts >= ? AND ts < ?');
+            let ts = toNumber(next.get(from, to)?.ts);
+            while (ts !== null) {
+                times.push(ts);
+                ts = toNumber(next.get(ts + 1, to)?.ts);
+            }
+            return true;
+        });
+        return times;
+    }
+
     /** The rows of the keyframe at `ts` */
     public readKeyframe(ts: number): KeyframeRow[] {
         let rows: KeyframeRow[] = [];
@@ -1117,7 +1145,7 @@ export class Storage {
         }
         let size = 0;
         for (const fileName of readdirSync(this.dataDir)) {
-            if (fileName.startsWith('ev-') || fileName.startsWith('meta.sqlite')) {
+            if (/^(ev-|meta\.sqlite|runs\.sqlite)/.test(fileName)) {
                 try {
                     size += statSync(join(this.dataDir, fileName)).size;
                 } catch {
