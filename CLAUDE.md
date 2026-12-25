@@ -67,7 +67,14 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/anomaly.ts` | anomaly rules, pure: `poolProfile`, `unusualValue`, `rareActivity`, `silentLimit`, `longLimit`, `isRacing`, `AnomalyTracker` (quiet time, ack) |
 | `src/lib/detector.ts` | `AnomalyDetector` behind `DetectorHost`: hourly rows, `prepare` (backfill), daily rebuild, minute check, texts en/de, `renderInfo` |
 | `src/lib/simulator.ts` | `PresenceSimulation` (timers, switching, stop) behind `SimulationHost`, `planSimulatedDay`, `renderPlan` |
-| `src-tab/` | admin tab "Recorder" (time machine) (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal` |
+| `src/lib/powerprint.ts` | reads the devices and runs of ioBroker.powerprint |
+| `src/lib/run-types.ts` | request and answer types of `getRuns` / `getRunDevices`, also imported by the tab |
+| `src/lib/run-tracker.ts` | `RunTracker`, pure: finds the runs of one device in its values (threshold, pause, counter, costs, midnight) |
+| `src/lib/run-devices.ts` | `buildRunDevices`, pure: which datapoints make a device, exceptions, producers |
+| `src/lib/run-store.ts` | `RunStore`: `runs.sqlite` (devices with their tracker state, runs) |
+| `src/lib/run-service.ts` | `RunService` behind `RunHost`: replay of the recording, live values, gaps, prices |
+| `src/lib/run-query.ts` | `queryRuns`: filters, groups and sums |
+| `src-tab/` | admin tab "Recorder" (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal`; `Runs` |
 | `tasks.ts` | build of the tab into `admin/` |
 | `src/lib/help.ts` | `HELP` (answer of `help`, for AI agents) and `COMMANDS` (all commands of `onMessage`) |
 | `src/lib/history.ts` | `getHistory`: options parsed like sql (`parseHistoryRequest`), reading with border values (`readHistory`) |
@@ -159,6 +166,9 @@ loop every 200 detections. **The detector caches results per instance: always us
 | `getSnapshot` | `{ ts?, room?, category?, ids? }` | `{ ts, keyframe, states: [{ id, name, room, category, val, text, lc, from, user, c, src }], ms }` |
 | `getEvents` | `{ start?, end?, room?, category?, ids?, src?, limit?, newest? }` | `{ events: [{ ts, id, name, room, val, text, ack, from, user, c, src }], more, ms }` |
 | `getTimeline` | `{ start?, end?, buckets?, room?, category?, ids?, src? }` | `{ start, end, step, counts, first, ms }` |
+| `getRuns` | `{ start?, end?, room?, func?, category?, device?, groupBy?, limit? }` | `{ start, end, runs, groups?, total, more, currency, ms }` |
+| `getRunDevices` | - | `{ devices: [{ device, name, room, func, category, kind, measured, active, running }], first, busy, price, currency }` |
+| `rebuildRuns` | - | `{ result: 'started' }`, computes the recorded period anew in the background |
 | `getAnomalies` | `{ start?, end?, open?, limit? }` (default: 7 days) | `{ anomalies: [{ id, ts, endTs, ackTs, rule, oid, name, room, val, text }] }` |
 | `getProfile` | `{ id }` | `{ id, name, learned, baseline, profile: [{ how, n, mean, sd, min, max, pActive, avgChanges }] }` |
 | `ackAnomaly` | `{ id? }` (none: all) | `{ count }` |
@@ -217,6 +227,39 @@ them all; `{ enabled: true }` without `mode` written by its "add state" dialog m
   (a tile renders again only if its room or its highlighted IDs change). Formatters and the collator
   are cached `Intl` objects in `format.ts`: `toLocaleString` / `localeCompare` per row cost
   ~200 ms per render. Keep it that way when adding rows.
+
+### Runs
+
+When which device ran, for how long and what it needed (`runs`, on by default). Shown by the page "Runs" of the
+tab (`Runs.tsx`), answered by `getRuns`.
+
+- **Devices** (`buildRunDevices`, after every selection run): the recorded datapoints of one channel with a room or a
+  function. Kind `power` runs above a threshold (`runPower`, `runPause`, `runMin`); kind `switch` (lights,
+  windows, security, no measurement) while on or open. Producers are excluded by name, and at the first negative power
+  (`markProducer`) unless named in `runDevices`. The channels of one HomeMatic device are joined only if there is
+  one switch channel and one measuring channel.
+- **One `RunTracker` for past and present**: `RunService.sync` replays the recording from where a device stopped, then
+  the live values go on (`onValue`, called for every value before the frequency filter). Its state is JSON in
+  `dev.state`, saved every 5 minutes, so a restart continues a run. A time without keyframes is a gap: it ends
+  a run by power, not a light that is still on afterwards.
+- **Approximate**: the power is class "aggregated", so the past has only 5 minute means, and those are not weighted by
+  time: a boiler that heats in bursts got 27 % too much in a real installation. Runs from the recording have `approx`, and for
+  them the counter wins over the power within a factor of 4 (live: 2). `rebuildRuns` therefore makes exact runs
+  approximate; the button says so.
+- **Default pause 15 minutes**: with 5 or 10 minutes a washing machine left a second run of 1 Wh at the end (measured).
+- **Costs** use the price at the time (`runPriceId` from the recording for the past); runs without a cost are filled
+  when a fixed price is set. Runs of kind `power` without a sample for 6 h (`STALE`) end at the last sample.
+- **powerprint** (`runPowerprint`, on by default; `powerprint.ts`, `importDevices`): its confirmed devices and their runs are
+  read with `getOverview` and `getRuns` every 10 minutes and when a device is switched. Kind `estimated`, no tracker,
+  also without a room or a function. The user corrects runs there, so everything it still knows is replaced. It
+  forgets runs by their **end**, so the cut is the end of its oldest run, never a start. Its states are no devices of
+  their own then, and `rebuildRuns` keeps the imported runs. Runs without a device are not imported.
+- **Donut** (`Donut.tsx`): not for days, they are no parts of a whole. At most 5 names and "Other"; the order of the
+  colors is validated for neighbors only, so do not reorder or extend it.
+- **Split**: a run of more than 23 h is cut at local midnight (`continued`, does not count as a run of its own).
+- **Period**: a run belongs to the period, and the day, in which it started. Sums count all runs, `limit` only the list.
+- `runs.sqlite` is a file of its own: `meta.sqlite` keeps its schema and older versions can still open it. The retention
+  does not touch it.
 
 ### Presence simulation
 

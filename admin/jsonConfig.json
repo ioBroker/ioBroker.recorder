@@ -502,7 +502,10 @@
                     "type": "textSendTo",
                     "container": "html",
                     "command": "getHighFrequency",
-                    "alsoDependsOn": ["highRate", "burstLimit"],
+                    "alsoDependsOn": [
+                        "highRate",
+                        "burstLimit"
+                    ],
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
@@ -551,6 +554,209 @@
                     "md": 12,
                     "lg": 12,
                     "xl": 12
+                }
+            }
+        },
+        "_runs": {
+            "type": "panel",
+            "label": "Runs",
+            "items": {
+                "_runInfo": {
+                    "type": "staticText",
+                    "text": "Records when which device was on, for how long and what it needed: the washing machine, a light, an open window. Only devices in a room or with a function. The list is in the tab Recorder. The runs are kept for good, longer than the recording.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "runs": {
+                    "type": "checkbox",
+                    "label": "Record the runs of the devices",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "_runDetectHeader": {
+                    "type": "header",
+                    "text": "Detection by power",
+                    "size": 4,
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "runPower": {
+                    "type": "number",
+                    "label": "Running from",
+                    "unit": "W",
+                    "min": 0.1,
+                    "max": 100000,
+                    "help": "Above the standby power of the devices",
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "runPause": {
+                    "type": "number",
+                    "label": "Over after",
+                    "unit": "min",
+                    "min": 0,
+                    "max": 1440,
+                    "help": "Below this power for so long. A washing machine that soaks stays one run.",
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "runMin": {
+                    "type": "number",
+                    "label": "At least",
+                    "unit": "min",
+                    "min": 0,
+                    "max": 1440,
+                    "help": "Shorter runs do not count",
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_runPriceHeader": {
+                    "type": "header",
+                    "text": "Costs",
+                    "size": 4,
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "runPrice": {
+                    "type": "number",
+                    "label": "Price per kWh",
+                    "min": 0,
+                    "step": 0.0001,
+                    "help": "In the currency of the system settings. 0: no costs",
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "disabled": "!!data.runPriceId",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "runPriceId": {
+                    "type": "objectId",
+                    "label": "State with the price per kWh",
+                    "help": "For changing prices; wins over the fixed price. The unit ct/kWh is recognized.",
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "runPowerprint": {
+                    "type": "checkbox",
+                    "label": "Take over the devices of powerprint",
+                    "help": "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.",
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_runDevicesHeader": {
+                    "type": "header",
+                    "text": "Exceptions for single devices",
+                    "size": 4,
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "runDevices": {
+                    "type": "table",
+                    "label": "Devices",
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "objectId",
+                            "attr": "id",
+                            "title": "A state of the device",
+                            "width": "50%",
+                            "default": ""
+                        },
+                        {
+                            "type": "checkbox",
+                            "attr": "ignore",
+                            "title": "Ignore",
+                            "default": false
+                        },
+                        {
+                            "type": "number",
+                            "attr": "power",
+                            "title": "Running from (W)",
+                            "min": 0.1,
+                            "default": ""
+                        },
+                        {
+                            "type": "number",
+                            "attr": "pause",
+                            "title": "Over after (min)",
+                            "min": 0,
+                            "default": ""
+                        }
+                    ]
+                },
+                "_rebuildRuns": {
+                    "type": "sendTo",
+                    "label": "Compute the runs anew",
+                    "command": "rebuildRuns",
+                    "icon": "refresh",
+                    "variant": "outlined",
+                    "newLine": true,
+                    "hidden": "!data.runs",
+                    "confirm": {
+                        "condition": "true",
+                        "title": "Compute the runs anew",
+                        "text": "All runs of the recorded period are computed anew from the recording with the saved settings. They get less exact, because the recording holds only 5 minute values of the power. Older runs stay.",
+                        "ok": "Compute",
+                        "cancel": "Cancel",
+                        "type": "warning"
+                    },
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
                 }
             }
         },
@@ -715,7 +921,13 @@
                     "container": "html",
                     "command": "getSimulationPlan",
                     "jsonData": "{\"simWeeks\": ${Number(data.simWeeks) || 4}, \"simJitter\": ${Number(data.simJitter) || 0}, \"simSunset\": ${!!data.simSunset}, \"simMedia\": ${!!data.simMedia}, \"simScripts\": ${!!data.simScripts}}",
-                    "alsoDependsOn": ["simWeeks", "simJitter", "simSunset", "simMedia", "simScripts"],
+                    "alsoDependsOn": [
+                        "simWeeks",
+                        "simJitter",
+                        "simSunset",
+                        "simMedia",
+                        "simScripts"
+                    ],
                     "hidden": "!data.simulation",
                     "newLine": true,
                     "xs": 12,

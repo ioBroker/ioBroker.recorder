@@ -110,6 +110,23 @@ declare global {
             anoQuietHours: number;
             /** Days of statistics before a profile is used */
             anoLearnDays: number;
+
+            /** Record when which device was on, and what it needed */
+            runs: boolean;
+            /** W: a device with a power runs at this power or more */
+            runPower: number;
+            /** Minutes below that power until a run is over */
+            runPause: number;
+            /** Minutes: shorter runs of devices with a power do not count */
+            runMin: number;
+            /** Fixed price per kWh in the currency of the system, 0: none */
+            runPrice: number;
+            /** State with the price per kWh; wins over the fixed price */
+            runPriceId: string;
+            /** Take over the devices that powerprint recognizes in the power of the house */
+            runPowerprint: boolean;
+            /** Exceptions for single devices; empty power or pause: the general value */
+            runDevices: { id: string; ignore?: boolean; power?: number | string; pause?: number | string }[];
         }
     }
 }

@@ -167,7 +167,10 @@ function classify(
     return { cls };
 }
 
-function buildEnumIndex(objects: Record<string, ioBroker.Object>, lang: ioBroker.Languages): Map<string, EnumInfo> {
+export function buildEnumIndex(
+    objects: Record<string, ioBroker.Object>,
+    lang: ioBroker.Languages,
+): Map<string, EnumInfo> {
     const index = new Map<string, EnumInfo>();
     for (const [id, obj] of Object.entries(objects)) {
         if (obj?.type !== 'enum') {
@@ -195,7 +198,7 @@ function buildEnumIndex(objects: Record<string, ioBroker.Object>, lang: ioBroker
 }
 
 /** Rooms and functions of a state: its own, else those of its channel, else those of its device */
-function enumsOf(id: string, index: Map<string, EnumInfo>): EnumInfo {
+export function enumsOf(id: string, index: Map<string, EnumInfo>): EnumInfo {
     const result: EnumInfo = { rooms: [], funcs: [] };
     let current = id;
     // state, channel, device - an adapter instance (two segments) is not a member that counts

@@ -1,15 +1,18 @@
 import React from 'react';
 import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
+import { Box, Tab, Tabs } from '@mui/material';
 import {
     AdminConnection,
     GenericApp,
+    I18n,
     Loader,
     type GenericAppProps,
     type GenericAppState,
 } from '@iobroker/gui-components';
 
 import { RecorderApi } from './api';
+import { Runs } from './components/Runs';
 import { TimeMachine } from './components/TimeMachine';
 
 import enLang from './i18n/en.json';
@@ -24,11 +27,18 @@ import ruLang from './i18n/ru.json';
 import ukLang from './i18n/uk.json';
 import zhCnLang from './i18n/zh-cn.json';
 
+type Page = 'time' | 'runs';
+
 interface AppState extends GenericAppState {
     ready: boolean;
+    page: Page;
+    /** Pages that were opened: they stay as they are while another one is shown */
+    opened: Page[];
 }
 
-/** The admin tab "Recorder" (time machine): `GenericApp` supplies socket, theme, language and instance */
+const PAGE_KEY = 'recorder.page';
+
+/** The admin tab "Recorder" (time machine and runs): `GenericApp` supplies socket, theme, language and instance */
 export default class App extends GenericApp<GenericAppProps, AppState> {
     private api: RecorderApi | null = null;
 
@@ -54,12 +64,58 @@ export default class App extends GenericApp<GenericAppProps, AppState> {
             // the tab reads everything through sendTo: no need to load all objects
             doNotLoadAllObjects: true,
         });
-        this.state = { ...this.state, ready: false };
+        const page: Page = window.localStorage.getItem(PAGE_KEY) === 'runs' ? 'runs' : 'time';
+        this.state = { ...this.state, ready: false, page, opened: [page] };
     }
 
     public override onConnectionReady(): void {
         this.api = new RecorderApi(this.socket, `${this.adapterName}.${this.instance}`);
         this.setState({ ready: true });
+    }
+
+    private openPage(page: Page): void {
+        window.localStorage.setItem(PAGE_KEY, page);
+        this.setState({ page, opened: [...new Set([...this.state.opened, page])] });
+    }
+
+    private renderPages(api: RecorderApi): React.JSX.Element {
+        const { page, opened } = this.state;
+        const style = (name: Page): React.CSSProperties => ({
+            flexGrow: 1,
+            minHeight: 0,
+            display: page === name ? 'block' : 'none',
+        });
+        return (
+            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <Tabs
+                    value={page}
+                    onChange={(_e, value: Page) => this.openPage(value)}
+                    sx={{ borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
+                >
+                    <Tab
+                        value="time"
+                        label={I18n.t('Time machine')}
+                    />
+                    <Tab
+                        value="runs"
+                        label={I18n.t('Runs')}
+                    />
+                </Tabs>
+                {opened.includes('time') ? (
+                    <div style={style('time')}>
+                        <TimeMachine api={api} />
+                    </div>
+                ) : null}
+                {opened.includes('runs') ? (
+                    <div style={style('runs')}>
+                        <Runs
+                            api={api}
+                            visible={page === 'runs'}
+                        />
+                    </div>
+                ) : null}
+            </Box>
+        );
     }
 
     public override render(): React.JSX.Element {
@@ -68,7 +124,7 @@ export default class App extends GenericApp<GenericAppProps, AppState> {
                 <ThemeProvider theme={this.state.theme}>
                     <CssBaseline />
                     {this.state.ready && this.api ? (
-                        <TimeMachine api={this.api} />
+                        this.renderPages(this.api)
                     ) : (
                         <Loader themeType={this.state.themeType} />
                     )}

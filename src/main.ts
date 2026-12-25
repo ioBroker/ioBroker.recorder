@@ -21,10 +21,17 @@ import {
 import { AnomalyDetector, type DetectorHost } from './lib/detector';
 import { COMMANDS, HELP } from './lib/help';
 import { parseHistoryRequest, readHistory, readStoredValues, toTimestamp } from './lib/history';
+import { readPowerprint } from './lib/powerprint';
+import { buildRunDevices, isIgnored, type RunConfig, type RunDevice, type RunRule } from './lib/run-devices';
+import { RunService, type PriceSettings } from './lib/run-service';
+import { RunStore } from './lib/run-store';
+import type { RunsRequest } from './lib/run-types';
 import { estimateSize, renderHighFrequency, renderPreview, summaryText } from './lib/preview';
 import {
+    buildEnumIndex,
     computeSelection,
     DeviceDetection,
+    enumsOf,
     faithfulAliasTarget,
     type Candidate,
     type RecorderCustom,
@@ -62,6 +69,10 @@ import type { EventsRequest, SnapshotEntry, SnapshotRequest, TimelineRequest } f
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** How often the runs of powerprint are read; the user may have corrected them there */
+const IMPORT_INTERVAL = 10 * MINUTE;
+/** powerprint stores a run some seconds after the device was switched off */
+const IMPORT_DELAY = 15_000;
 
 /** Allowed values of `retentionDays` */
 const RETENTION_DAYS = [1, 7, 30, 90];
@@ -239,6 +250,18 @@ class RecorderAdapter extends utils.Adapter {
     /** The outdoor temperature found automatically (logged when it changes) */
     private outdoorId = '';
 
+    /** When which device was on, and what it needed; `null` if disabled */
+    private runs: RunService | null = null;
+    private runTimer: ioBroker.Interval | null | undefined = null;
+    private importTimer: ioBroker.Interval | null | undefined = null;
+    private importDelay: ioBroker.Timeout | null | undefined = null;
+    private importing = false;
+    /** The state with the price of the energy */
+    private priceId = '';
+    /** Symbol of the currency, from system.config */
+    private currency = '€';
+    private readonly startedAt = Date.now();
+
     private flushTimer: ioBroker.Interval | null | undefined = null;
     private keyframeTimer: ioBroker.Timeout | null | undefined = null;
     private retentionTimer: ioBroker.Timeout | null | undefined = null;
@@ -270,6 +293,7 @@ class RecorderAdapter extends utils.Adapter {
 
         const systemConfig = await this.getForeignObjectAsync('system.config');
         this.lang = systemConfig?.common?.language || 'en';
+        this.currency = systemConfig?.common?.currency || '€';
         const latitude = Number(systemConfig?.common?.latitude);
         const longitude = Number(systemConfig?.common?.longitude);
         if (Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude || longitude)) {
@@ -311,6 +335,7 @@ class RecorderAdapter extends utils.Adapter {
         await this.initTrigger();
         await this.initSimulation();
         await this.initAnomalies();
+        await this.initRuns(dataDir);
         await this.updateInfoStates(true);
     }
 
@@ -452,8 +477,8 @@ class RecorderAdapter extends utils.Adapter {
         }
         storage.deactivateAllExcept(activeIds);
 
-        // the trigger of the presence simulation stays subscribed
-        const unsubscribe = removed.filter(id => id !== this.simTrigger);
+        // the trigger of the presence simulation and the price stay subscribed
+        const unsubscribe = removed.filter(id => id !== this.simTrigger && id !== this.priceId);
         if (unsubscribe.length) {
             await this.unsubscribeForeignStatesAsync(unsubscribe);
         }
@@ -482,6 +507,7 @@ class RecorderAdapter extends utils.Adapter {
             );
         }
         await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        this.syncRuns();
     }
 
     /** Fills the value cache with the current values, so that the next keyframe is complete */
@@ -590,6 +616,26 @@ class RecorderAdapter extends utils.Adapter {
 
             case 'getAnomalyInfo':
                 respond({ text: this.anomalies?.renderInfo() ?? '' });
+                break;
+
+            // the runs of the devices
+            case 'getRuns':
+                respond(this.withRuns(runs => runs.getRuns(obj.message as RunsRequest | null, this.currency)));
+                break;
+
+            case 'getRunDevices':
+                respond(this.withRuns(runs => runs.getDevices(this.currency)));
+                break;
+
+            case 'rebuildRuns':
+                respond(
+                    this.withRuns(runs => {
+                        // the recording must hold everything until now
+                        this.flush();
+                        void runs.rebuild();
+                        return { result: 'started' };
+                    }),
+                );
                 break;
 
             // the commands of history, sql and influxdb
@@ -1385,6 +1431,178 @@ class RecorderAdapter extends utils.Adapter {
         };
     }
 
+    // ---------------------------------------------------------------- runs
+
+    private runConfig(): RunConfig {
+        const rows: unknown[] = Array.isArray(this.config.runDevices) ? this.config.runDevices : [];
+        const rules: RunRule[] = [];
+        for (const row of rows as { id?: unknown; ignore?: unknown; power?: unknown; pause?: unknown }[]) {
+            const id = typeof row?.id === 'string' ? row.id.trim() : '';
+            if (id) {
+                const power = toFloat(row.power, 0.1, 100_000, NaN);
+                const pause = toFloat(row.pause, 0, 1440, NaN);
+                rules.push({
+                    id,
+                    ignore: toBool(row.ignore, false),
+                    threshold: Number.isNaN(power) ? null : power,
+                    pause: Number.isNaN(pause) ? null : pause,
+                });
+            }
+        }
+        return {
+            powerprint: toBool(this.config.runPowerprint, true),
+            threshold: toFloat(this.config.runPower, 0.1, 100_000, 10),
+            pause: toFloat(this.config.runPause, 0, 1440, 15),
+            min: toFloat(this.config.runMin, 0, 1440, 1),
+            rules,
+        };
+    }
+
+    private runDevices(): Map<string, RunDevice> {
+        return buildRunDevices(this.dps.values(), this.objects, this.lang, this.runConfig());
+    }
+
+    /** Opens the runs; without them the rest of the instance works as before */
+    private async initRuns(dataDir: string): Promise<void> {
+        if (!toBool(this.config.runs, true) || !this.storage) {
+            return;
+        }
+        const price = await this.priceSettings();
+        const priceState = this.priceId ? await this.getForeignStateAsync(this.priceId) : null;
+        if (!this.storage) {
+            // unloaded while starting
+            return;
+        }
+        const store = new RunStore(dataDir);
+        try {
+            store.open();
+            this.runs = new RunService(
+                {
+                    log: this.log,
+                    storage: () => this.storage,
+                    value: dp => this.cache.get(dp)?.val ?? null,
+                    now: () => Date.now(),
+                    pause: () => new Promise<void>(resolve => setImmediate(resolve)),
+                },
+                store,
+                price,
+                this.startedAt,
+            );
+        } catch (e) {
+            this.log.error(`Cannot open the database of the runs: ${(e as Error).message}`);
+            store.close();
+            return;
+        }
+        if (priceState) {
+            this.onPrice(priceState);
+        }
+        this.runTimer = this.setInterval(() => {
+            try {
+                this.runs?.tick();
+            } catch (e) {
+                this.log.error(`Runs: ${(e as Error).message}`);
+            }
+        }, MINUTE);
+        // the runs of the past from the recording: in the background
+        this.syncRuns();
+        if (toBool(this.config.runPowerprint, true)) {
+            // when a device starts or stops; the corrections of the user with the interval
+            await this.subscribeForeignStatesAsync('powerprint.*.devices.*.on');
+            this.importTimer = this.setInterval(() => void this.importPowerprint(), IMPORT_INTERVAL);
+            void this.importPowerprint();
+        }
+    }
+
+    /** Reads the devices and runs of all powerprint instances */
+    private async importPowerprint(): Promise<void> {
+        if (this.importing || !this.runs) {
+            return;
+        }
+        this.importing = true;
+        try {
+            const { rows } = await this.getObjectViewAsync('system', 'instance', {
+                startkey: 'system.adapter.powerprint.',
+                endkey: 'system.adapter.powerprint.\u9999',
+            });
+            for (const { id } of rows) {
+                const instance = id.substring('system.adapter.'.length);
+                if (!(await this.getForeignStateAsync(`${id}.alive`))?.val) {
+                    this.runs?.forgetImported(instance);
+                    continue;
+                }
+                try {
+                    const answer = await readPowerprint(instance, (command, message) =>
+                        this.sendToAsync(instance, command, message, { timeout: 10_000 }),
+                    );
+                    const { rules } = this.runConfig();
+                    const enums = buildEnumIndex(this.objects, this.lang);
+                    this.runs?.importDevices(
+                        instance,
+                        answer.since,
+                        answer.devices
+                            .filter(device => !isIgnored(rules, device.key))
+                            .map(device => {
+                                const { rooms, funcs } = enumsOf(device.key, enums);
+                                return { ...device, room: rooms.join(', ') || null, func: funcs.join(', ') || null };
+                            }),
+                    );
+                } catch (e) {
+                    this.log.debug(`Runs: cannot read the devices of ${instance}: ${(e as Error).message}`);
+                }
+            }
+        } catch (e) {
+            this.log.debug(`Runs: cannot look for powerprint: ${(e as Error).message}`);
+        } finally {
+            this.importing = false;
+        }
+    }
+
+    /** A device of powerprint was switched: its run is stored some seconds later */
+    private onPowerprint(): void {
+        if (!this.importDelay && this.importTimer) {
+            this.importDelay = this.setTimeout(() => {
+                this.importDelay = null;
+                void this.importPowerprint();
+            }, IMPORT_DELAY);
+        }
+    }
+
+    /** A state with the price wins over the fixed price */
+    private async priceSettings(): Promise<PriceSettings> {
+        const id = String(this.config.runPriceId || '').trim();
+        if (!id) {
+            const fixed = toFloat(this.config.runPrice, 0, 1_000_000, 0);
+            return { fixed: fixed || null, id: '', factor: 1 };
+        }
+        this.priceId = id;
+        await this.subscribeForeignStatesAsync(id);
+        const unit = (this.objects[id]?.common as ioBroker.StateCommon | undefined)?.unit || '';
+        // "ct/kWh", "Cent"; a price per MWh comes from the exchanges
+        const factor = (/^\s*(ct|cent|¢)/i.test(unit) ? 0.01 : 1) * (/MWh/i.test(unit) ? 0.001 : 1);
+        return { fixed: null, id, factor };
+    }
+
+    private onPrice(state: ioBroker.State | null | undefined): void {
+        const price = typeof state?.val === 'number' ? state.val : parseFloat(String(state?.val));
+        this.runs?.setPrice(Number.isFinite(price) ? price : null);
+    }
+
+    /** After every selection run: new devices, new names and rooms */
+    private syncRuns(): void {
+        if (this.runs) {
+            void this.runs.sync(this.runDevices());
+        }
+    }
+
+    /** Runs a command of the runs; errors become `{ error }` */
+    private withRuns<T>(fn: (runs: RunService) => T): T | { error: string } {
+        if (!toBool(this.config.runs, true)) {
+            return { error: 'The runs are disabled in the instance settings' };
+        }
+        const runs = this.runs;
+        return runs ? this.walk(() => fn(runs)) : { error: 'The instance is not ready yet' };
+    }
+
     // ---------------------------------------------------------------- recording
 
     /**
@@ -1402,6 +1620,12 @@ class RecorderAdapter extends utils.Adapter {
         if (this.simTrigger && id === this.simTrigger) {
             // the trigger may be recorded as well
             this.onTrigger(state);
+        }
+        if (this.priceId && id === this.priceId) {
+            this.onPrice(state);
+        }
+        if (id.startsWith('powerprint.') && id.endsWith('.on')) {
+            this.onPowerprint();
         }
         if (id.startsWith(`${this.namespace}.`)) {
             // the own namespace is never recorded; only the commands of replay and simulation are subscribed
@@ -1442,6 +1666,7 @@ class RecorderAdapter extends utils.Adapter {
             this.rateMeter.count(dp.id);
         }
         this.stats.update(dp.id, ts, stored.val, changed);
+        this.runs?.onValue(dp.id, ts, stored.val);
         // the lights of a running presence simulation are no rare activity
         if (changed && this.anomalies && !(dp.category === 'light' && this.simulation?.running)) {
             this.anomalies
@@ -1766,6 +1991,18 @@ class RecorderAdapter extends utils.Adapter {
                 this.clearInterval(this.anomalyTimer);
                 this.anomalyTimer = null;
             }
+            if (this.importTimer) {
+                this.clearInterval(this.importTimer);
+                this.importTimer = null;
+            }
+            if (this.importDelay) {
+                this.clearTimeout(this.importDelay);
+                this.importDelay = null;
+            }
+            if (this.runTimer) {
+                this.clearInterval(this.runTimer);
+                this.runTimer = null;
+            }
             // nothing is switched on unload: after the restart the simulation continues
             this.simulation?.dispose();
             this.flushTimer = null;
@@ -1777,6 +2014,12 @@ class RecorderAdapter extends utils.Adapter {
 
             // node:sqlite is synchronous: the buffer is on disk before the callback is called
             this.flush(undefined, true);
+            try {
+                this.runs?.close();
+            } catch (e) {
+                this.log.error(`Cannot store the runs: ${(e as Error).message}`);
+            }
+            this.runs = null;
             this.storage?.close();
             this.storage = null;
         } catch (e) {

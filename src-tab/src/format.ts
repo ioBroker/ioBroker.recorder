@@ -148,6 +148,50 @@ export function formatValue(entry: Valued): string {
     return text.length > 40 ? `${text.slice(0, 39)}…` : text;
 }
 
+function formatNumber(value: number, digits: number, minDigits = 0): string {
+    return cached(
+        `number-${minDigits}-${digits}`,
+        lang => new Intl.NumberFormat(lang, { maximumFractionDigits: digits, minimumFractionDigits: minDigits }),
+    ).format(value);
+}
+
+/** "45 s", "12 min", "1 h 25 min", "3 d 4 h" */
+export function formatDuration(ms: number): string {
+    if (ms < MINUTE) {
+        return `${Math.round(ms / SECOND)} ${I18n.t('s')}`;
+    }
+    const minutes = Math.round(ms / MINUTE);
+    if (minutes < 60) {
+        return `${minutes} ${I18n.t('min')}`;
+    }
+    if (minutes < 2 * 24 * 60) {
+        const rest = minutes % 60;
+        return `${Math.floor(minutes / 60)} ${I18n.t('h')}${rest ? ` ${rest} ${I18n.t('min')}` : ''}`;
+    }
+    const hours = Math.round(minutes / 60);
+    return `${Math.floor(hours / 24)} ${I18n.t('d')}${hours % 24 ? ` ${hours % 24} ${I18n.t('h')}` : ''}`;
+}
+
+/** kWh as "0.4 Wh", "551 Wh", "1.24 kWh", "167 kWh" */
+export function formatEnergy(kwh: number): string {
+    if (kwh < 1) {
+        const wh = kwh * 1000;
+        return `${formatNumber(wh, wh < 10 ? 1 : 0)} Wh`;
+    }
+    return `${formatNumber(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0)} kWh`;
+}
+
+export function formatPower(watt: number): string {
+    return `${formatNumber(watt, watt < 10 ? 1 : 0)} W`;
+}
+
+/** The currency is a symbol of the system settings, e.g. "€" */
+export function formatMoney(value: number, currency: string): string {
+    return value > 0 && value < 0.005
+        ? `< ${formatNumber(0.01, 2, 2)} ${currency}`
+        : `${formatNumber(value, 2, 2)} ${currency}`;
+}
+
 /** True if the value means "active": light on, window open, motion */
 export function isActive(entry: Valued): boolean {
     const val = entry.val;
