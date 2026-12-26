@@ -501,6 +501,9 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The line "Recording ... states" is logged only at the start and when the selection has changed, not whenever another adapter changes an object
+
 ### 0.4.1 (2026-12-26)
 * (GermanBluefox) Presence sensors are detected as devices (device type `presence`) and belong to the category "Motion and presence"
 

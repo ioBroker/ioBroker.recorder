@@ -292,7 +292,8 @@ tests.integration(path.join(__dirname, '..'), {
                     JSON.stringify(devices),
                 );
 
-                const start = Date.now();
+                // on Windows the clocks of two processes differ by a millisecond: a run could start "before" now
+                const start = Date.now() - 1000;
                 await harness.states.setStateAsync(light, { val: true, ack: true });
                 await harness.states.setStateAsync(plug, { val: 3600, ack: true });
                 await wait(2000);

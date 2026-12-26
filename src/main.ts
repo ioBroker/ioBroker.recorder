@@ -227,6 +227,8 @@ class RecorderAdapter extends utils.Adapter {
     private lang: ioBroker.Languages = 'en';
     private selectionRunning = false;
     private selectionPending = false;
+    /** The selection was logged since the start: afterward only a change of it is worth a line */
+    private selectionReported = false;
     /** Replay: the current replay time, its speed (factor of real time) and its timer */
     private replayTime = 0;
     private replaySpeed = DEFAULT_REPLAY_SPEED;
@@ -496,11 +498,16 @@ class RecorderAdapter extends utils.Adapter {
             this.log.error(`Cannot update the mirror states: ${(e as Error).message}`);
         }
 
+        // some adapters change their objects all the time (e.g. a name with every event): report only a new selection
+        const isNew = !this.selectionReported || added.length > 0 || removed.length > 0;
+        this.selectionReported = true;
         if (!this.dps.size) {
-            this.log.warn('No states selected for recording. Check the categories and rules in the instance settings.');
+            this.log[isNew ? 'warn' : 'debug'](
+                'No states selected for recording. Check the categories and rules in the instance settings.',
+            );
         } else {
             const estimate = estimateSize([...result.selected.values()], new Map(), this.retentionDays);
-            this.log.info(
+            this.log[isNew ? 'info' : 'debug'](
                 `Recording ${this.dps.size} states (${added.length} added, ${removed.length} removed, ` +
                     `${result.examined} examined in ${result.durationMs} ms), ` +
                     `estimated ${estimate.mbPerMonth} MB per month`,
