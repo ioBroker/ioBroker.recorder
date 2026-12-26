@@ -501,7 +501,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.4.1 (2026-12-26)
 * (GermanBluefox) Presence sensors are detected as devices (device type `presence`) and belong to the category "Motion and presence"
 
 ### 0.4.0 (2026-12-25)
@@ -516,10 +516,6 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 
 ### 0.3.4 (2026-12-12)
 * (GermanBluefox) The integration tests use @iobroker/testing 6.3.4, which sets up the test installation of js-controller 8 (0.3.3 was not published because of this)
-
-### 0.3.3 (2026-12-12)
-* (GermanBluefox) The admin tab "Time machine" is called "Recorder", so that it is clear which adapter it belongs to
-* (GermanBluefox) Mirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

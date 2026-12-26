@@ -1,4 +1,8 @@
 # Older changes
+## 0.3.3 (2026-12-12)
+* (GermanBluefox) The admin tab "Time machine" is called "Recorder", so that it is clear which adapter it belongs to
+* (GermanBluefox) Mirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them
+
 ## 0.3.2 (2026-11-26)
 * (GermanBluefox) Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages
 

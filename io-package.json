@@ -1,9 +1,9 @@
 {
   "common": {
     "name": "recorder",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "news": {
-      "NEXT": {
+      "0.4.1": {
         "en": "Presence sensors are detected as devices (device type `presence`) and belong to the category \"Motion and presence\"",
         "de": "Präsenzmelder werden als Geräte erkannt (Gerätetyp `presence`) und gehören zur Kategorie „Bewegung und Präsenz“",
         "ru": "Датчики присутствия распознаются как устройства (тип устройства `presence`) и относятся к категории «Движение и присутствие»",
