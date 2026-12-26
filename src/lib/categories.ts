@@ -129,7 +129,7 @@ export const CATEGORIES: CategoryDefinition[] = [
         // privacy: motion and presence data show when somebody is at home
         defaultMode: 'off',
         label: { en: 'Motion and presence', de: 'Bewegung und Präsenz' },
-        types: [Types.motion],
+        types: [Types.motion, Types.presence],
         states: ['ACTUAL'],
         roles: ['sensor.motion', 'sensor.presence', 'state.presence'],
     },

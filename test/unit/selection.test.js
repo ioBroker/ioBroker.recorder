@@ -280,6 +280,16 @@ describe('selection', () => {
         assert.strictEqual(on.selected.get('zigbee.0.motion.occupancy').category, 'motion');
     });
 
+    it('treats a presence sensor like a motion sensor', () => {
+        const objects = createObjects();
+        objects['zigbee.0.motion.occupancy'].common.role = 'sensor.presence';
+        assert.ok(!computeSelection(objects, config()).selected.has('zigbee.0.motion.occupancy'));
+        const on = computeSelection(objects, config({ categories: categoryModes({ catMotion: 'on' }) }));
+        const selected = on.selected.get('zigbee.0.motion.occupancy');
+        assert.strictEqual(selected.category, 'motion');
+        assert.strictEqual(selected.devType, 'presence');
+    });
+
     it('switches categories off and records energy raw if wanted', () => {
         const result = computeSelection(
             createObjects(),
