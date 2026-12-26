@@ -3,6 +3,19 @@
     "name": "recorder",
     "version": "0.4.0",
     "news": {
+      "NEXT": {
+        "en": "Presence sensors are detected as devices (device type `presence`) and belong to the category \"Motion and presence\"",
+        "de": "Präsenzmelder werden als Geräte erkannt (Gerätetyp `presence`) und gehören zur Kategorie „Bewegung und Präsenz“",
+        "ru": "Датчики присутствия распознаются как устройства (тип устройства `presence`) и относятся к категории «Движение и присутствие»",
+        "pt": "Os sensores de presença são detetados como dispositivos (tipo de dispositivo `presence`) e pertencem à categoria \"Movimento e presença\"",
+        "nl": "Aanwezigheidssensoren worden als apparaten herkend (apparaattype `presence`) en horen bij de categorie \"Beweging en aanwezigheid\"",
+        "fr": "Les capteurs de présence sont détectés comme des appareils (type d'appareil `presence`) et appartiennent à la catégorie « Mouvement et présence »",
+        "it": "I sensori di presenza vengono rilevati come dispositivi (tipo di dispositivo `presence`) e appartengono alla categoria \"Movimento e presenza\"",
+        "es": "Los sensores de presencia se detectan como dispositivos (tipo de dispositivo `presence`) y pertenecen a la categoría \"Movimiento y presencia\"",
+        "pl": "Czujniki obecności są wykrywane jako urządzenia (typ urządzenia `presence`) i należą do kategorii „Ruch i obecność”",
+        "uk": "Датчики присутності розпізнаються як пристрої (тип пристрою `presence`) і належать до категорії «Рух і присутність»",
+        "zh-cn": "存在传感器会被识别为设备（设备类型 `presence`），并归入“移动和存在”类别"
+      },
       "0.4.0": {
         "en": "Added the runs: when which device was on, for how long, and what energy and money it needed, as a list in the admin tab, filtered by several rooms, functions and devices and grouped by function, room, device or day, with a donut of the shares; also for the devices that powerprint recognizes; messages `getRuns`, `getRunDevices` and `rebuildRuns`\nUpdated packages",
         "de": "Abläufe hinzugefügt: wann welches Gerät an war, wie lange und wie viel Energie und Geld es gebraucht hat, als Liste im Admin-Tab, gefiltert nach mehreren Räumen, Funktionen und Geräten und gruppiert nach Funktion, Raum, Gerät oder Tag, mit einem Donut der Anteile; auch für die Geräte, die powerprint erkennt; Nachrichten `getRuns`, `getRunDevices` und `rebuildRuns`\nPakete aktualisiert",
@@ -54,19 +67,6 @@
         "pl": "Testy integracyjne wykorzystują @iobroker/testing 6.3.4, który konfiguruje instalację testową js-controller 8 (0.3.3 nie został opublikowany z tego powodu)",
         "uk": "Тести інтеграції використовують @iobroker/testing 6.3.4, який налаштовує тестову установку js-controller 8 (0.3.3 не було опубліковано через це)",
         "zh-cn": "集成测试使用 @iobroker/testing 6.3.4，它设置了 js-controller 8 的测试安装（因此未发布 0.3.3）"
-      },
-      "0.3.3": {
-        "en": "The admin tab \"Time machine\" is called \"Recorder\", so that it is clear which adapter it belongs to\nMirror states with settings of other adapters (`common.custom`, e.g. history) are not deleted anymore; a warning lists them",
-        "de": "Der Admin-Tab „Zeitmaschine“ heißt jetzt „Recorder“, damit klar ist, zu welchem Adapter er gehört\nSpiegel-States mit Einstellungen anderer Adapter (`common.custom`, z. B. history) werden nicht mehr gelöscht; eine Warnung listet sie auf",
-        "ru": "Вкладка администратора «Машина времени» теперь называется «Recorder», чтобы было понятно, к какому адаптеру она относится\nЗеркальные состояния с настройками других адаптеров (`common.custom`, например history) больше не удаляются; предупреждение перечисляет их",
-        "pt": "A aba de administração \"Máquina do tempo\" passa a chamar-se \"Recorder\", para que fique claro a que adaptador pertence\nOs estados espelho com configurações de outros adaptadores (`common.custom`, p. ex. history) já não são eliminados; um aviso lista-os",
-        "nl": "Het admin-tabblad \"Tijdmachine\" heet nu \"Recorder\", zodat duidelijk is bij welke adapter het hoort\nSpiegelstates met instellingen van andere adapters (`common.custom`, bijv. history) worden niet meer verwijderd; een waarschuwing somt ze op",
-        "fr": "L'onglet d'administration « Machine à remonter le temps » s'appelle désormais « Recorder », pour qu'on sache à quel adaptateur il appartient\nLes états miroirs avec des réglages d'autres adaptateurs (`common.custom`, p. ex. history) ne sont plus supprimés ; un avertissement les énumère",
-        "it": "La scheda di amministrazione \"Macchina del tempo\" ora si chiama \"Recorder\", così è chiaro a quale adattatore appartiene\nGli stati mirror con impostazioni di altri adattatori (`common.custom`, ad es. history) non vengono più eliminati; un avviso li elenca",
-        "es": "La pestaña de administración \"Máquina del tiempo\" ahora se llama \"Recorder\", para que quede claro a qué adaptador pertenece\nLos estados espejo con ajustes de otros adaptadores (`common.custom`, p. ej. history) ya no se eliminan; un aviso los enumera",
-        "pl": "Zakładka administracyjna „Wehikuł czasu” nazywa się teraz „Recorder”, aby było jasne, do którego adaptera należy\nStany lustrzane z ustawieniami innych adapterów (`common.custom`, np. history) nie są już usuwane; ostrzeżenie je wymienia",
-        "uk": "Вкладка адміністратора «Машина часу» тепер називається «Recorder», щоб було зрозуміло, до якого адаптера вона належить\nДзеркальні стани з налаштуваннями інших адаптерів (`common.custom`, наприклад history) більше не видаляються; попередження перелічує їх",
-        "zh-cn": "管理选项卡“时光机”现在名为“Recorder”，以便清楚它属于哪个适配器\n带有其他适配器设置（`common.custom`，例如 history）的镜像状态不再被删除；警告会列出它们"
       },
       "0.3.2": {
         "en": "Fixed the translations of the news of 0.3.1 (some were cut off); added `.vscode/settings.json` with the JSON schemas of io-package.json and the admin pages",
