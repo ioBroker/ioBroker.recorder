@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "recorder",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "news": {
+      "0.4.2": {
+        "en": "The line \"Recording ... states\" is logged only at the start and when the selection has changed, not whenever another adapter changes an object",
+        "de": "Die Zeile „Recording ... states“ steht nur noch beim Start und bei geänderter Auswahl im Log, nicht mehr bei jeder Objektänderung durch einen anderen Adapter",
+        "ru": "Строка «Recording ... states» записывается в журнал только при запуске и при изменении выбора, а не при каждом изменении объекта другим адаптером",
+        "pt": "A linha \"Recording ... states\" só é registada no início e quando a seleção mudou, e não sempre que outro adaptador altera um objeto",
+        "nl": "De regel \"Recording ... states\" wordt alleen bij de start en na een gewijzigde selectie gelogd, niet telkens wanneer een andere adapter een object wijzigt",
+        "fr": "La ligne « Recording ... states » n'est écrite dans le journal qu'au démarrage et lorsque la sélection a changé, et non à chaque modification d'un objet par un autre adaptateur",
+        "it": "La riga \"Recording ... states\" viene registrata solo all'avvio e quando la selezione è cambiata, non ogni volta che un altro adattatore modifica un oggetto",
+        "es": "La línea \"Recording ... states\" solo se registra al iniciar y cuando la selección ha cambiado, no cada vez que otro adaptador modifica un objeto",
+        "pl": "Wiersz „Recording ... states” jest zapisywany w logu tylko przy starcie i po zmianie wyboru, a nie przy każdej zmianie obiektu przez inny adapter",
+        "uk": "Рядок «Recording ... states» записується в журнал лише під час запуску та після зміни вибору, а не щоразу, коли інший адаптер змінює обʼєкт",
+        "zh-cn": "日志行“Recording ... states”只在启动时和选择发生变化时写入，而不再在其他适配器更改对象时写入"
+      },
       "0.4.1": {
         "en": "Presence sensors are detected as devices (device type `presence`) and belong to the category \"Motion and presence\"",
         "de": "Präsenzmelder werden als Geräte erkannt (Gerätetyp `presence`) und gehören zur Kategorie „Bewegung und Präsenz“",
@@ -80,19 +93,6 @@
         "pl": "Poprawiono tłumaczenia informacji o zmianach w wersji 0.3.1 (niektóre były ucięte); dodano `.vscode/settings.json` ze schematami JSON dla io-package.json i stron administracyjnych",
         "uk": "Виправлено переклади новин версії 0.3.1 (деякі були обрізані); додано `.vscode/settings.json` зі схемами JSON для io-package.json і сторінок адміністратора",
         "zh-cn": "修正了 0.3.1 版更新说明的翻译（部分内容被截断）；添加了 `.vscode/settings.json`，其中包含 io-package.json 和管理页面的 JSON 架构"
-      },
-      "0.3.1": {
-        "en": "An alias that converts its value (read function, other type, scaling to or from %) does not replace its target anymore: both are recorded, and a request for the target is not answered from the alias",
-        "de": "Ein Alias, der seinen Wert umwandelt (Lesefunktion, anderer Typ, Skalierung auf oder von %), ersetzt sein Ziel nicht mehr: Beide werden aufgezeichnet, und eine Abfrage des Ziels wird nicht mehr aus dem Alias beantwortet",
-        "ru": "Псевдоним, преобразующий свое значение (функция чтения, другой тип, масштабирование в% или обратно), больше не заменяет целевое значение: оба файла записываются, и псевдоним не отвечает на запрос целевого объекта",
-        "pt": "Um alias que converte seu valor (função de leitura, outro tipo, escala de/para%) não substitui mais o alvo: ambos são gravados e a solicitação do alvo não é respondida pelo alias",
-        "nl": "Een alias die zijn waarde omzet (leesfunctie, ander type, schaalvergroting naar of van%) vervangt het doel niet meer: beide worden geregistreerd en een verzoek om het doel wordt niet beantwoord via de alias",
-        "fr": "Un alias qui convertit sa valeur (fonction de lecture, autre type, mise à l'échelle vers ou depuis %) ne remplace plus sa cible : les deux sont enregistrés, et une requête sur la cible n'est plus servie par l'alias",
-        "it": "Un alias che converte il suo valore (funzione di lettura, altro tipo, scala da o verso %) non sostituisce più il suo target: entrambi vengono registrati e una richiesta per il target non riceve più la risposta dall'alias",
-        "es": "Un alias que convierte su valor (función de lectura, otro tipo, escala hacia o desde%) ya no sustituye a su objetivo: ambos se registran y el alias no responde a la solicitud del objetivo",
-        "pl": "Alias, który konwertuje swoją wartość (funkcja odczytu, inny typ, skalowanie do lub z%), nie zastępuje już celu: oba są rejestrowane, a żądanie docelowe nie jest odpowiadane z aliasu",
-        "uk": "Псевдонім, який перетворює його значення (функція читання, інший тип, масштабування до або від%) більше не замінює його цільове значення: обидва записуються, а запит на ціль не отримує відповіді від псевдоніма",
-        "zh-cn": "转换其值的别名（读取函数、其他类型、与 % 之间的缩放）不再替代其目标：两者都会被记录，对目标的请求也不再由该别名应答"
       }
     },
     "titleLang": {
