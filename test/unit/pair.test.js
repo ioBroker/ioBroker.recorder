@@ -209,6 +209,7 @@ describe('redundant pair: instance', () => {
         await start('slave');
         assert.deepStrictEqual(adapter.steps, ['receiveCommands', 'syncRecords', 'whenActive']);
         assert.strictEqual(adapter.store.isNew(), true);
+        assert.deepStrictEqual(adapter.written, {}, 'js-controller would ignore it');
         adapter.emit(
             'stateChange',
             LAMP,

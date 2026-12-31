@@ -350,7 +350,7 @@ class RecorderAdapter extends utils.Adapter {
         this.scheduleRetention();
         this.scheduleMidnight();
         await this.initTrigger();
-        if (getPair(this)?.role === 'slave') {
+        if (this.isSlave) {
             await this.watchSimulation();
         } else {
             await this.activate();
@@ -366,6 +366,11 @@ class RecorderAdapter extends utils.Adapter {
     }
 
     // ---------------------------------------------------------------- redundant pair
+
+    /** Everything this instance writes on the slave is ignored, as the master writes the same */
+    private get isSlave(): boolean {
+        return getPair(this)?.role === 'slave';
+    }
 
     /**
      * In a redundant pair of js-controller both hosts record into their own files, so nothing is missing if one fails.
@@ -404,7 +409,7 @@ class RecorderAdapter extends utils.Adapter {
         // the simulation looks for the lights it has switched on in the recording
         this.flush();
         await this.activate();
-        await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        await this.reportCount();
         await this.updateInfoStates(true);
         await this.anomalies?.report();
         await this.syncMirrors();
@@ -652,8 +657,14 @@ class RecorderAdapter extends utils.Adapter {
                     `estimated ${estimate.mbPerMonth} MB per month`,
             );
         }
-        await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        await this.reportCount();
         this.syncRuns();
+    }
+
+    private async reportCount(): Promise<void> {
+        if (!this.isSlave) {
+            await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        }
     }
 
     /** Fills the value cache with the current values, so that the next keyframe is complete */
@@ -1166,7 +1177,7 @@ class RecorderAdapter extends utils.Adapter {
      * deleted - except those with settings of other adapters (`common.custom`).
      */
     private async syncMirrors(): Promise<void> {
-        if (getPair(this)?.role === 'slave') {
+        if (this.isSlave) {
             // they come from the master
             return;
         }
@@ -1546,6 +1557,9 @@ class RecorderAdapter extends utils.Adapter {
     }
 
     private async reportAnomalies(open: AnomalyRecord[]): Promise<void> {
+        if (this.isSlave) {
+            return;
+        }
         await this.setStateChangedAsync('anomaly.active', open.length > 0, true);
         await this.setStateChangedAsync('anomaly.count', open.length, true);
         await this.setStateChangedAsync('anomaly.list', JSON.stringify(this.anomalyEntries(open.slice(0, 50))), true);
@@ -1807,7 +1821,7 @@ class RecorderAdapter extends utils.Adapter {
                 } else if (own === 'anomaly.ack') {
                     void this.anomalies
                         ?.ack(null)
-                        .then(() => this.setStateAsync('anomaly.ack', state.val, true))
+                        .then(() => (this.isSlave ? undefined : this.setStateAsync('anomaly.ack', state.val, true)))
                         .catch(e => this.log.error(`Anomaly detection: ${(e as Error).message}`));
                 } else {
                     void this.onReplayCommand(own, state);
@@ -1942,7 +1956,7 @@ class RecorderAdapter extends utils.Adapter {
 
     private async updateInfoStates(force = false): Promise<void> {
         const storage = this.storage;
-        if (!storage) {
+        if (!storage || this.isSlave) {
             return;
         }
         const dbSize = Math.round((storage.sizeBytes() / 1_048_576) * 100) / 100;
