@@ -333,6 +333,24 @@ export class Storage {
         return dp;
     }
 
+    /**
+     * Adds a datapoint the other host of a redundant pair has recorded, without recording it here. A known one only learns
+     * since when there are values
+     */
+    public adoptDp(def: DpDefinition, firstSeen: number, lastSeen: number): DpInfo {
+        const existing = this.dpsByOid.get(def.oid);
+        const setSeen = this.metaDb.prepare('UPDATE dp SET firstSeen = ?, lastSeen = ? WHERE id = ?');
+        const dp = existing ?? this.upsertDp(def, lastSeen);
+        if (!existing) {
+            this.statements.setActive.run(0, dp.id);
+            dp.active = false;
+        }
+        dp.firstSeen = Math.min(dp.firstSeen, firstSeen);
+        dp.lastSeen = Math.max(dp.lastSeen, lastSeen);
+        setSeen.run(dp.firstSeen, dp.lastSeen, dp.id);
+        return dp;
+    }
+
     /** Runs several changes of master data (e.g. `upsertDp` for a whole selection) in one transaction */
     public batchMeta<T>(fn: () => T): T {
         return transaction(this.metaDb, fn);
@@ -909,7 +927,7 @@ export class Storage {
      * @param from start
      * @param to end
      * @param filter `open`: neither over nor acknowledged, `running`: not over
-     * @param limit at most
+     * @param limit at most, -1: all
      */
     public readAnomalies(
         from: number,
@@ -1017,6 +1035,66 @@ export class Storage {
         });
         const events = rows.map(rowToEvent);
         return newest ? events.reverse() : events;
+    }
+
+    /**
+     * The oldest rows of all datapoints in `[from, to]`. At least `limit` ones if there are so many: the ones with the
+     * time of the last row are complete, so that the next part can start after it.
+     */
+    private readRowsFrom(table: 'ev' | 'keyframe', from: number, to: number, limit: number): Row[] {
+        const columns = { ev: 'ts, dp, val, sval, ack, src', keyframe: 'ts, dp, val, sval' }[table];
+        const order = { ev: 'ts, rowid', keyframe: 'ts, dp' }[table];
+        const sql = `SELECT ${columns} FROM ${table} WHERE ts >= ? AND ts <= ? ORDER BY ${order} LIMIT ?`;
+        let rows: Row[] = [];
+        this.scanWeeks(from, to + 1, false, db => {
+            const found = db.prepare(sql).all(from, to, limit - rows.length);
+            rows = rows.concat(found);
+            if (rows.length < limit) {
+                return true;
+            }
+            const last = toNumber(rows.at(-1)?.ts) ?? 0;
+            // -1: no limit
+            rows = rows.filter(row => toNumber(row.ts) !== last).concat(db.prepare(sql).all(last, last, -1));
+            return false;
+        });
+        return rows;
+    }
+
+    /** The oldest events in `[from, to]`, see `readRowsFrom` */
+    public readEventsFrom(from: number, to: number, limit: number): RecordedEvent[] {
+        return this.readRowsFrom('ev', from, to, limit).map(rowToEvent);
+    }
+
+    /** The oldest rows of the keyframes in `[from, to]`, see `readRowsFrom` */
+    public readKeyframeRowsFrom(from: number, to: number, limit: number): (KeyframeRow & { ts: number })[] {
+        return this.readRowsFrom('keyframe', from, to, limit).map(row => ({
+            ts: toNumber(row.ts) ?? 0,
+            dp: toNumber(row.dp) ?? 0,
+            val: toNumber(row.val),
+            sval: toText(row.sval),
+        }));
+    }
+
+    /** The oldest hours of the statistics in `[from, to]`: at least `limit` rows, the last hour is complete */
+    public readStatHoursFrom(from: number, to: number, limit: number): StoredStatHour[] {
+        const last = toNumber(
+            this.metaDb
+                .prepare('SELECT ts FROM stat_hour WHERE ts >= ? AND ts <= ? ORDER BY ts LIMIT 1 OFFSET ?')
+                .get(from, to, limit - 1)?.ts,
+        );
+        return this.readStatHourRange(from, (last ?? to) + 1);
+    }
+
+    /** All datapoints with 5 minute aggregates */
+    public aggregatedDps(): DpInfo[] {
+        const ids = new Set<number>();
+        this.scanWeeks(0, Infinity, false, db => {
+            for (const row of db.prepare('SELECT DISTINCT dp FROM agg5').all()) {
+                ids.add(toNumber(row.dp) ?? 0);
+            }
+            return true;
+        });
+        return [...ids].flatMap(id => this.dpsById.get(id) ?? []);
     }
 
     /** The keyframes in `[from, to)`, sorted by time */

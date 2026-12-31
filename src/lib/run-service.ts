@@ -7,8 +7,9 @@ import { AGG_INTERVAL } from './aggregator';
 import { firstEnd, type ImportedDevice, type ImportedRun } from './powerprint';
 import type { RunDevice, RunDp } from './run-devices';
 import { queryRuns, type OpenRunRow } from './run-query';
-import type { DeviceInfo, RunStore, StoredDevice, StoredRun } from './run-store';
-import { RunTracker } from './run-tracker';
+import type { RecordedValue } from './redundancy';
+import { isSameTime, type DeviceInfo, type RunStore, type StoredDevice, type StoredRun } from './run-store';
+import { RunTracker, type TrackedRun, type TrackerState } from './run-tracker';
 import type { RunDevicesAnswer, RunsAnswer, RunsRequest } from './run-types';
 import type { Storage } from './storage';
 
@@ -72,6 +73,13 @@ interface Step {
 interface PriceAt {
     ts: number;
     price: number;
+}
+
+/** A run for the other host of a redundant pair, or the tracker of a device that runs right now */
+export interface ExportedRun extends RecordedValue {
+    device: DeviceInfo;
+    run?: TrackedRun;
+    state?: TrackerState;
 }
 
 /** The runs of a device that another adapter detects */
@@ -668,6 +676,76 @@ export class RunService {
             if (key.startsWith(`${source}.`)) {
                 this.imported.delete(key);
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- redundant pair
+
+    /**
+     * The runs for the other host of a redundant pair.
+     *
+     * @param start start of the time in which it was off
+     * @param end its end
+     * @param limit number of finished runs at most
+     */
+    public async exportRuns(start: number, end: number, limit: number): Promise<ExportedRun[]> {
+        await this.syncing;
+        if (this.closed) {
+            return [];
+        }
+        this.advance();
+        this.save([...this.live.values()]);
+        const infos = new Map(
+            this.store.listDevices().map(({ id, producer: _producer, state: _state, ...info }) => [id, info]),
+        );
+        const values: ExportedRun[] = [];
+        const runs = this.store.readRunsBetween(start, end, limit);
+        for (const { dev, ...run } of runs) {
+            const device = infos.get(dev);
+            if (device) {
+                values.push({ ts: Math.min(run.end, end), device, run });
+            }
+        }
+        if (runs.length < limit) {
+            for (const { stored, tracker } of this.live.values()) {
+                const { state } = tracker;
+                if (state.run && state.run.start <= end) {
+                    values.push({ ts: end, device: infos.get(stored.id)!, state: structuredClone(state) });
+                }
+            }
+        }
+        return values;
+    }
+
+    /**
+     * Stores the runs of the other host.
+     *
+     * @param values the runs, see `exportRuns`
+     */
+    public async adoptRuns(values: ExportedRun[]): Promise<void> {
+        // otherwise the ones that are being computed from an incomplete recording would come later
+        await this.syncing;
+        if (this.closed) {
+            return;
+        }
+        this.save([...this.live.values()]);
+        const runs: StoredRun[] = [];
+        const states: [StoredDevice, TrackerState][] = [];
+        for (const { device, run, state } of values) {
+            const stored = this.store.getDevice(device.key) ?? this.store.upsertDevice(device);
+            const live = this.live.get(device.key);
+            const own = live?.tracker.state.run;
+            if (run) {
+                runs.push({ dev: stored.id, ...run });
+            } else if (state?.run && !(own && !own.approx && isSameTime(own.start, state.run.start))) {
+                states.push([stored, state]);
+                live && this.remove(live);
+            }
+        }
+        this.store.adoptRuns(runs, states);
+        if (states.length) {
+            // the trackers go on from the state of the other host
+            await this.sync(this.wanted);
         }
     }
 

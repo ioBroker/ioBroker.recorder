@@ -496,11 +496,31 @@ spares SD cards. The retention deletes whole week files daily at 03:30.
 
 Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 
+## Redundant pair of js-controller
+
+In a [redundant pair](https://github.com/ioBroker/ioBroker.js-controller/blob/master/doc/redundancy.md)
+the instance runs on both hosts (mode `warm`), and each one records everything into its own files. So
+nothing is missing if the master fails, and the files are never copied while they are being written.
+
+- js-controller keeps both recordings the same: if a host was off, its instance gets the changes, 5 minute
+  values, keyframes, statistics, anomalies and runs of this time from the other host as soon as both are
+  there. The first time it gets everything.
+- Presence simulation, replay, mirror states and notifications are only on the master. After a takeover the
+  new master goes on with a running presence simulation. A replay ends.
+- Both hosts acknowledge an anomaly, and both compute the runs anew.
+- For up to an hour after the start of a host, its statistics of this hour come later from the other one.
+
+With the mode `cold` the instance only runs on the master, and js-controller copies the files. A copy of a
+database that is being written can be damaged, so `warm` should stay.
+
 ## Changelog
 <!--
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Redundant pair of js-controller: records on both hosts, and gets what is missing from the other one
+
 ### 0.4.2 (2026-12-27)
 * (GermanBluefox) The line "Recording ... states" is logged only at the start and when the selection has changed, not whenever another adapter changes an object
 
