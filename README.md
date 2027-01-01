@@ -522,7 +522,7 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 ## License
 The MIT License (MIT)
 
-Copyright (c) 2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2026-2027 bluefox <dogafox@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
