@@ -21,10 +21,10 @@
     "url": "git+https://github.com/ioBroker/ioBroker.recorder.git"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.22.2"
   },
   "dependencies": {
-    "@iobroker/adapter-core": "^3.5.0",
+    "@iobroker/adapter-core": "^4.0.0",
     "@iobroker/aggregate": "^1.1.0",
     "@iobroker/type-detector": "^6.4.0"
   },
@@ -36,10 +36,10 @@
     "@iobroker/build-tools": "^4.0.0",
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.6",
-    "@iobroker/types": "^7.2.5",
+    "@iobroker/types": "^8.0.5",
     "@tsconfig/node22": "^22.0.8",
     "@types/node": "^22.20.8",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "~6.0.3"
   },
   "bugs": {
