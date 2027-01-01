@@ -503,7 +503,7 @@ SQLite in the data directory of the instance (`iobroker-data/recorder.0/`):
 Changes are collected in memory and written in one transaction every 30 seconds (WAL mode), which
 spares SD cards. The retention deletes whole week files daily at 03:30.
 
-Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
+Requires Node.js 22.22.2 or newer (`node:sqlite`, no native module).
 
 ## Redundant pair of js-controller
 
@@ -533,6 +533,7 @@ database that is being written can be damaged, so `warm` should stay.
 * (GermanBluefox) The switches `scriptEnabled` of javascript and `#includeInAllQuery` of alexa2 are not recorded automatically; the real switch of such an alexa2 device is recorded instead
 * (GermanBluefox) The size estimate contains the hourly statistics of the anomaly detection, which are kept for a year, and tells the final size of the database
 * (GermanBluefox) Added exceptions for single windows and rooms to the rule "Window open in the cold"
+* (GermanBluefox) Node.js 22.22.2 or newer is required
 
 ### 0.4.2 (2026-12-27)
 * (GermanBluefox) The line "Recording ... states" is logged only at the start and when the selection has changed, not whenever another adapter changes an object

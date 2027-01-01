@@ -518,7 +518,7 @@ SQLite im Datenverzeichnis der Instanz (`iobroker-data/recorder.0/`):
 Änderungen werden im Speicher gesammelt und alle 30 Sekunden in einer Transaktion geschrieben
 (WAL-Modus), das schont SD-Karten. Die Aufbewahrung löscht täglich um 03:30 ganze Wochendateien.
 
-Benötigt Node.js 22.19 oder neuer (`node:sqlite`, kein natives Modul).
+Benötigt Node.js 22.22.2 oder neuer (`node:sqlite`, kein natives Modul).
 
 ## Redundantes Paar von js-controller
 
