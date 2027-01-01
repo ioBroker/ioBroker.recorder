@@ -527,7 +527,7 @@ database that is being written can be damaged, so `warm` should stay.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.5.0 (2027-01-01)
 * (GermanBluefox) Redundant pair of js-controller: records on both hosts, and gets what is missing from the other one
 * (GermanBluefox) Weather forecasts are not recorded automatically, only the current weather; an include pattern (e.g. `*.ForecastDaily.*`) records them nevertheless
 * (GermanBluefox) The switches `scriptEnabled` of javascript and `#includeInAllQuery` of alexa2 are not recorded automatically; the real switch of such an alexa2 device is recorded instead
@@ -547,9 +547,6 @@ database that is being written can be damaged, so `warm` should stay.
 
 ### 0.3.6 (2026-12-21)
 * (GermanBluefox) An include pattern with the full ID also records duplicates (a temperature in °F next to the one in °C, the target of an alias); before, they were left out if the automatic selection found them too. With a wildcard (`shelly.0.*`) duplicates are always left out
-
-### 0.3.5 (2026-12-21)
-* (GermanBluefox) A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

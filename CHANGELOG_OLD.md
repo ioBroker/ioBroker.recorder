@@ -1,4 +1,7 @@
 # Older changes
+## 0.3.5 (2026-12-21)
+* (GermanBluefox) A temperature in °F is not recorded automatically if the same temperature is recorded in °C (e.g. `temperatureF` / `temperatureC`, `Ext.temperature100F` / `Ext.temperature100C` of Shelly devices)
+
 ## 0.3.4 (2026-12-12)
 * (GermanBluefox) The integration tests use @iobroker/testing 6.3.4, which sets up the test installation of js-controller 8 (0.3.3 was not published because of this)
 
