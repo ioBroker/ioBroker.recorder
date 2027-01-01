@@ -240,6 +240,7 @@
     "anoCold": true,
     "anoColdTemp": 5,
     "anoColdMinutes": 30,
+    "anoColdRules": [],
     "anoOutdoor": "",
     "anoRacing": true,
     "anoRacingFactor": 10,

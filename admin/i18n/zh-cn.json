@@ -140,5 +140,12 @@
     "Compute": "计算",
     "Cancel": "取消",
     "Take over the devices of powerprint": "采用 powerprint 的设备",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint 根据整栋房屋的功率识别没有独立电表的设备。其能耗为估算值。"
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint 根据整栋房屋的功率识别没有独立电表的设备。其能耗为估算值。",
+    "Exceptions for single windows and rooms": "单个窗户和房间的例外",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "例如夜间始终打开的窗户。温度或时长为空：使用通用值。窗户优先于其所在房间。",
+    "State of the window or door": "窗户或门的状态",
+    "or room": "或房间",
+    "Never report": "从不报告",
+    "Colder than (°C)": "低于 (°C)",
+    "For at least (min)": "持续至少 (min)"
 }

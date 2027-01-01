@@ -140,5 +140,12 @@
     "Compute": "Розрахувати",
     "Cancel": "Скасувати",
     "Take over the devices of powerprint": "Брати пристрої з powerprint",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint розпізнає пристрої без власного лічильника за загальною потужністю будинку. Їхнє споживання — це оцінка."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint розпізнає пристрої без власного лічильника за загальною потужністю будинку. Їхнє споживання — це оцінка.",
+    "Exceptions for single windows and rooms": "Винятки для окремих вікон і кімнат",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "Наприклад, вікно, яке вночі завжди відчинене. Порожня температура або тривалість: загальне значення. Вікно важливіше за свою кімнату.",
+    "State of the window or door": "Стан вікна або дверей",
+    "or room": "або кімната",
+    "Never report": "Ніколи не повідомляти",
+    "Colder than (°C)": "Холодніше ніж (°C)",
+    "For at least (min)": "Щонайменше (min)"
 }

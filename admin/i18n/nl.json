@@ -140,5 +140,12 @@
     "Compute": "Berekenen",
     "Cancel": "Annuleren",
     "Take over the devices of powerprint": "Apparaten van powerprint overnemen",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint herkent apparaten zonder eigen meter in het vermogen van het hele huis. Hun verbruik is geschat."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint herkent apparaten zonder eigen meter in het vermogen van het hele huis. Hun verbruik is geschat.",
+    "Exceptions for single windows and rooms": "Uitzonderingen voor afzonderlijke ramen en kamers",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "Bijvoorbeeld een raam dat ’s nachts altijd open is. Temperatuur of duur leeg: de algemene waarde. Een raam gaat voor op zijn kamer.",
+    "State of the window or door": "State van het raam of de deur",
+    "or room": "of kamer",
+    "Never report": "Nooit melden",
+    "Colder than (°C)": "Kouder dan (°C)",
+    "For at least (min)": "Gedurende minstens (min)"
 }

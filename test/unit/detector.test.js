@@ -157,6 +157,14 @@ describe('anomaly detection: detector', () => {
             async outdoorTemperature() {
                 return this.outdoor;
             },
+            members: {},
+            enumMembers(id) {
+                return this.members[id] ?? [];
+            },
+            aliases: {},
+            aliasTarget(oid) {
+                return this.aliases[oid] ?? null;
+            },
             async notify(_anomaly, text) {
                 notes.push(text);
             },
@@ -245,6 +253,37 @@ describe('anomaly detection: detector', () => {
         assert.ok(notes.includes('Bad Fenster: seit 31 Min. offen (sonst höchstens 10 Min.)'));
         stats.update(window.id, host.time, 0, true);
         values[window.id] = 0;
+        await detector.check();
+        assert.deepStrictEqual(rules(), []);
+    });
+
+    it('makes exceptions from the cold for single windows and rooms', async () => {
+        const rule = (id, limits) => ({ id, ignore: false, temp: null, minutes: null, ...limits });
+        detector.settings.long = false;
+        host.outdoor = { val: 2, name: 'Außentemperatur' };
+        host.members['enum.rooms.bath'] = ['zigbee.0.window'];
+        stats.update(window.id, NOW, 1, true);
+        values[window.id] = 1;
+        await detector.check();
+        host.time = NOW + 31 * MIN;
+
+        detector.settings.coldRules = [rule('enum.rooms.bath', { ignore: true })];
+        await detector.check();
+        assert.deepStrictEqual(rules(), []);
+
+        // the window wins over its room: reported below 0 °C only
+        detector.settings.coldRules.push(rule('zigbee.0.window.open', { temp: 0, minutes: 10 }));
+        await detector.check();
+        assert.deepStrictEqual(rules(), []);
+        host.outdoor.val = -3;
+        await detector.check();
+        host.time += 11 * MIN;
+        await detector.check();
+        assert.deepStrictEqual(rules(), ['cold']);
+
+        // an exception for the state behind an alias ends the open anomaly
+        host.aliases['zigbee.0.window.open'] = 'hm-rpc.0.ABC.1.STATE';
+        detector.settings.coldRules = [rule('hm-rpc.0.ABC.1.STATE', { ignore: true })];
         await detector.check();
         assert.deepStrictEqual(rules(), []);
     });

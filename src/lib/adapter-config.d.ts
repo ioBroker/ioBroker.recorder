@@ -96,6 +96,15 @@ declare global {
             /** °C */
             anoColdTemp: number;
             anoColdMinutes: number;
+            /** Exceptions for single windows, doors and rooms; empty temperature or minutes: the general value */
+            anoColdRules: {
+                id?: string;
+                /** `enum.rooms.…` */
+                room?: string;
+                ignore?: boolean;
+                temp?: number | string;
+                minutes?: number | string;
+            }[];
             /** Outdoor temperature; empty: a recorded weather temperature */
             anoOutdoor: string;
             /** Racing datapoint */

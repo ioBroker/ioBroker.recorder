@@ -6,6 +6,7 @@ import {
     activeDurations,
     AnomalyTracker,
     AWAY_CATEGORIES,
+    coldLimit,
     hasLevel,
     isActive,
     isLearned,
@@ -27,7 +28,7 @@ import {
 } from './anomaly';
 import { backfillRange, backfillStatistics } from './backfill';
 import { escapeHtml, format } from './preview';
-import { hourOfWeek, ProfileBuilder, WEEK_HOURS, type HourStats, type StatHourRow } from './stats';
+import { hourOfWeek, ProfileBuilder, STATISTICS_DAYS, WEEK_HOURS, type HourStats, type StatHourRow } from './stats';
 import type { Storage } from './storage';
 import { DpClass, type AnomalyRecord, type AnomalyRule, type Baseline, type DpInfo } from './types';
 
@@ -36,8 +37,6 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 /** The profile is computed from this many weeks */
 export const PROFILE_WEEKS = 8;
-/** Statistics and anomalies are kept this long */
-export const STATISTICS_DAYS = 365;
 /** Rows of the admin table at most */
 const MAX_ROWS = 200;
 
@@ -53,6 +52,10 @@ export interface DetectorHost {
     away(): boolean | null;
     /** The outdoor temperature, `null` if unknown */
     outdoorTemperature(): Promise<{ val: number; name: string } | null>;
+    /** The states, channels and devices of a room */
+    enumMembers(id: string): string[];
+    /** The state an alias reads from, `null` if it is no alias */
+    aliasTarget(oid: string): string | null;
     /** A new anomaly: notifications */
     notify(anomaly: AnomalyRecord, text: string): Promise<void>;
     /** The open anomalies changed */
@@ -526,9 +529,14 @@ export class AnomalyDetector {
             }
             if (s.cold && dp.category === 'windowsDoors') {
                 const open = this.stats.onSince(dp.id) !== null;
-                const cold = open && outdoor !== null && outdoor.val < s.coldTemp;
+                // without exceptions there is nothing to look up
+                const target = open && s.coldRules.length ? this.host.aliasTarget(dp.oid) : null;
+                const limit = open
+                    ? coldLimit(target ? [dp.oid, target] : [dp.oid], s, id => this.host.enumMembers(id))
+                    : null;
+                const cold = limit !== null && outdoor !== null && outdoor.val < limit.temp;
                 raised.push([
-                    this.tracker.condition(dp.id, 'cold', cold, now, s.coldMinutes * MINUTE, () => ({
+                    this.tracker.condition(dp.id, 'cold', cold, now, (limit?.minutes ?? 0) * MINUTE, () => ({
                         text: format(this.texts.cold, {
                             label: labelOf(dp),
                             temp: num(outdoor?.val ?? 0, this.lang),
