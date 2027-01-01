@@ -519,3 +519,21 @@ SQLite im Datenverzeichnis der Instanz (`iobroker-data/recorder.0/`):
 (WAL-Modus), das schont SD-Karten. Die Aufbewahrung löscht täglich um 03:30 ganze Wochendateien.
 
 Benötigt Node.js 22.19 oder neuer (`node:sqlite`, kein natives Modul).
+
+## Redundantes Paar von js-controller
+
+In einem [redundanten Paar](https://github.com/ioBroker/ioBroker.js-controller/blob/master/doc/redundancy.md)
+läuft die Instanz auf beiden Hosts (Modus `warm`), und jede zeichnet alles in ihre eigenen Dateien auf. So
+fehlt nichts, wenn der Master ausfällt, und die Dateien werden nie kopiert, während sie geschrieben werden.
+
+- js-controller hält beide Aufzeichnungen gleich: War ein Host aus, holt sich seine Instanz die Änderungen,
+  5-Minuten-Werte, Keyframes, Statistik, Anomalien und Abläufe dieser Zeit vom anderen Host, sobald beide da
+  sind. Beim ersten Mal holt sie alles.
+- Anwesenheitssimulation, Wiedergabe, Spiegel-Datenpunkte und Benachrichtigungen gibt es nur auf dem Master.
+  Nach einer Übernahme setzt der neue Master eine laufende Anwesenheitssimulation fort. Eine Wiedergabe endet.
+- Eine Anomalie wird auf beiden Hosts quittiert, und beide berechnen die Abläufe neu.
+- Bis zu einer Stunde nach dem Start eines Hosts fehlt ihm die Statistik dieser Stunde. Sie kommt danach vom
+  anderen.
+
+Im Modus `cold` läuft die Instanz nur auf dem Master, und js-controller kopiert die Dateien. Die Kopie einer
+Datenbank, die gerade geschrieben wird, kann beschädigt sein. Deshalb sollte `warm` bleiben.

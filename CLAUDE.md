@@ -76,6 +76,8 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/run-query.ts` | `queryRuns`: filters, groups and sums |
 | `src-tab/` | admin tab "Recorder" (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal`; `Runs` |
 | `tasks.ts` | build of the tab into `admin/` |
+| `src/lib/redundancy.ts` | redundant pair: types of `adapter.redundancy`, `getPair`, `claimDataDir` |
+| `src/lib/record-store.ts` | redundant pair: `RecorderStore`, reads and writes the recording for the other host |
 | `src/lib/help.ts` | `HELP` (answer of `help`, for AI agents) and `COMMANDS` (all commands of `onMessage`) |
 | `src/lib/history.ts` | `getHistory`: options parsed like sql (`parseHistoryRequest`), reading with border values (`readHistory`) |
 | `src/lib/storage.ts` | `Storage`: meta.sqlite + one file per week, upsert of datapoints, sources, batch write, retention |
@@ -386,6 +388,29 @@ tab (`Runs.tsx`), answered by `getRuns`.
    and trims the oldest remaining file to the exact cutoff.
 
 The own namespace is never recorded (the info states change with every write).
+
+### Redundant pair
+
+Both hosts run the instance (`common.redundancy.mode: "warm"`) and record into their own files
+(`ownFiles`: js-controller does not copy them). js-controller ignores everything the instance on the slave
+writes (states, objects); it must not notify or send anything by itself: `isActive`.
+
+- `onReady` does everything for the recording first, then waits for `whenActive()` and calls `takeOver()`:
+  replay, presence simulation, mirrors, import from powerprint, all states once more. What must only
+  happen once in a pair belongs into `activate()`.
+- `receiveCommands()`: the slave also gets changes with `ack: false`, needed for "who switched". Commands to the
+  own namespace are ignored there, except `anomaly.ack`.
+- **`RecorderStore`** (`syncRecords`): js-controller asks for the times this host was off, plus the time from the
+  start to the next full hour (`getCompleteFrom`: `stat_hour` of the running hour is lost with a restart). The
+  numbers `dp.id` / `src.id` differ on both hosts, everything goes with the object ID. Series: `datapoints`
+  (first, the others need them), `events`, `aggregates:<oid>` (own index by dp), `keyframes`, `statistics`,
+  `anomalies`, `runs`. An interval belongs to the time at which it is over. A page contains all values with its
+  last time. Writing the same twice changes nothing.
+- **Runs**: the ones of the other host replace the ones they overlap with, except complete own ones; the tracker
+  of a running device continues from the state of the other host (`exportRuns`, `adoptRuns`).
+- `host.json` in the data directory holds the address of the host that writes it. On the slave another
+  address means a copy of the time with mode `cold`: it is deleted, and everything comes from the master.
+- Messages only reach the master: what they change goes to the other host with `changeRecords`.
 
 ## Conventions
 

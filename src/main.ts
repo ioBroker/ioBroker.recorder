@@ -3,6 +3,9 @@
  *
  * The MIT License (MIT)
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import * as utils from '@iobroker/adapter-core';
 import { sendResponse, type IobDataEntry } from '@iobroker/aggregate';
 
@@ -22,6 +25,8 @@ import { AnomalyDetector, type DetectorHost } from './lib/detector';
 import { COMMANDS, HELP } from './lib/help';
 import { parseHistoryRequest, readHistory, readStoredValues, toTimestamp } from './lib/history';
 import { readPowerprint } from './lib/powerprint';
+import { RecorderStore } from './lib/record-store';
+import { claimDataDir, getPair, type RecordedChange } from './lib/redundancy';
 import { buildRunDevices, isIgnored, type RunConfig, type RunDevice, type RunRule } from './lib/run-devices';
 import { RunService, type PriceSettings } from './lib/run-service';
 import { RunStore } from './lib/run-store';
@@ -53,7 +58,7 @@ import { classifySource, sourceComment } from './lib/source';
 import { DRIVER_NAME } from './lib/sqlite';
 import { aggregate, lastChange, type ValueSource } from './lib/standardHistory';
 import { HourStats, hourFloor } from './lib/stats';
-import { Storage } from './lib/storage';
+import { META_FILE, Storage } from './lib/storage';
 import {
     DpClass,
     type AnomalyRecord,
@@ -93,6 +98,8 @@ const DEFAULT_BURST_LIMIT = 60;
 const THROTTLE_LOG_INTERVAL = HOUR;
 /** The replay moves forward once per second, by `speed` seconds */
 const REPLAY_TICK = 1000;
+/** After the last values of the other host of a redundant pair: until the profiles are computed anew */
+const STORED_DELAY = MINUTE;
 const MIN_REPLAY_SPEED = 0.1;
 const MAX_REPLAY_SPEED = 3600;
 const DEFAULT_REPLAY_SPEED = 60;
@@ -264,6 +271,13 @@ class RecorderAdapter extends utils.Adapter {
     /** Symbol of the currency, from system.config */
     private currency = '€';
     private readonly startedAt = Date.now();
+    /** False on the slave of a redundant pair: it records, but does nothing else */
+    private isActive = false;
+    /** `simulation.enabled`, written by the master of a redundant pair */
+    private isSimulatedByMaster = false;
+    /** The files were created at this start */
+    private isNewRecording = false;
+    private storedTimer: ioBroker.Timeout | null | undefined = null;
 
     private flushTimer: ioBroker.Interval | null | undefined = null;
     private keyframeTimer: ioBroker.Timeout | null | undefined = null;
@@ -304,6 +318,8 @@ class RecorderAdapter extends utils.Adapter {
         }
 
         const dataDir = utils.getAbsoluteInstanceDataDir(this);
+        this.preparePair(dataDir);
+        this.isNewRecording = !existsSync(join(dataDir, META_FILE));
         this.storage = new Storage(dataDir);
         try {
             this.storage.open();
@@ -334,12 +350,140 @@ class RecorderAdapter extends utils.Adapter {
         this.scheduleKeyframe();
         this.scheduleRetention();
         this.scheduleMidnight();
-        await this.initReplay();
         await this.initTrigger();
-        await this.initSimulation();
+        if (this.isSlave) {
+            await this.watchSimulation();
+        } else {
+            await this.activate();
+        }
         await this.initAnomalies();
         await this.initRuns(dataDir);
         await this.updateInfoStates(true);
+        this.syncWithPartner();
+        if (!this.isActive) {
+            await getPair(this)?.whenActive?.();
+            await this.takeOver();
+        }
+    }
+
+    // ---------------------------------------------------------------- redundant pair
+
+    /** Everything this instance writes on the slave is ignored, as the master writes the same */
+    private get isSlave(): boolean {
+        return getPair(this)?.role === 'slave';
+    }
+
+    /**
+     * In a redundant pair of js-controller both hosts record into their own files, so nothing is missing if one fails.
+     *
+     * @param dataDir the directory with the files
+     */
+    private preparePair(dataDir: string): void {
+        const pair = getPair(this);
+        if (!pair?.syncRecords || !pair.ownAddress) {
+            return;
+        }
+        const isSlave = pair.role === 'slave';
+        if (claimDataDir(dataDir, pair.ownAddress, isSlave)) {
+            this.log.info('The files are a copy from the other host of the pair. This host starts with new ones');
+        }
+        if (isSlave) {
+            // who has switched something is only in the changes with ack: false
+            pair.receiveCommands?.();
+            this.log.info('This host is the slave of the redundant pair. It records too, and does nothing else');
+        }
+    }
+
+    /** Everything that must happen only once in a redundant pair */
+    private async activate(): Promise<void> {
+        this.isActive = true;
+        await this.initReplay();
+        await this.initSimulation();
+    }
+
+    /** This host was the slave until now, and all states it has written were ignored */
+    private async takeOver(): Promise<void> {
+        if (!this.storage) {
+            // unloaded while waiting
+            return;
+        }
+        // the simulation looks for the lights it has switched on in the recording
+        this.flush();
+        await this.activate();
+        await this.reportCount();
+        await this.updateInfoStates(true);
+        await this.anomalies?.report();
+        await this.syncMirrors();
+        await this.importPowerprint();
+    }
+
+    /** js-controller gets the values of the times this host was off from the other one */
+    private syncWithPartner(): void {
+        const pair = getPair(this);
+        if (!this.storage || !pair?.ownAddress) {
+            return;
+        }
+        pair.syncRecords?.(
+            new RecorderStore({
+                storage: () => this.storage,
+                runs: () => this.runs,
+                anomalies: () => this.anomalies,
+                flush: () => this.flush(),
+                oldestPending: () => {
+                    const times = [...this.buffer, ...this.aggregator.pendingAll()].map(({ ts }) => ts);
+                    return times.length ? times.reduce((a, b) => Math.min(a, b)) : null;
+                },
+                isNew: () => this.isNewRecording,
+                onStored: what => this.onPartnerValues(what),
+                applyChange: change => this.applyPartnerChange(change),
+                now: () => Date.now(),
+            }),
+        );
+    }
+
+    /**
+     * Values of the other host were stored.
+     *
+     * @param what the kind
+     */
+    private onPartnerValues(what: 'rates' | 'events' | 'statistics'): void {
+        if (what === 'rates' && this.storage) {
+            // the other host knows already which datapoints change very often
+            this.rates = this.storage.loadRates();
+            this.scheduleReselect();
+            return;
+        }
+        if (this.storedTimer) {
+            this.clearTimeout(this.storedTimer);
+        }
+        this.storedTimer = this.setTimeout(() => {
+            this.storedTimer = null;
+            if (this.storage) {
+                this.eventsToday = this.storage.countEvents(localMidnight(), Date.now() + 1) + this.buffer.length;
+                void this.updateInfoStates();
+                void this.anomalies?.rebuild();
+            }
+        }, STORED_DELAY);
+    }
+
+    /**
+     * Only the master gets messages. The other host does the same.
+     *
+     * @param change what the message has changed
+     */
+    private async applyPartnerChange(change: RecordedChange): Promise<void> {
+        if (change.type === 'rebuildRuns') {
+            this.flush();
+            void this.runs?.rebuild();
+        } else if (change.type === 'ack') {
+            const { oid, rule } = change;
+            const dp = oid ? this.storage?.getDp(oid)?.id : undefined;
+            if (!oid) {
+                await this.anomalies?.ack(null);
+            } else if (dp !== undefined && rule) {
+                await this.anomalies?.ack({ dp, rule });
+            }
+        }
     }
 
     // ---------------------------------------------------------------- selection
@@ -514,8 +658,14 @@ class RecorderAdapter extends utils.Adapter {
                     `estimated ${estimate.mbPerMonth} MB per month`,
             );
         }
-        await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        await this.reportCount();
         this.syncRuns();
+    }
+
+    private async reportCount(): Promise<void> {
+        if (!this.isSlave) {
+            await this.setStateAsync('info.recordedCount', this.dps.size, true);
+        }
     }
 
     /** Fills the value cache with the current values, so that the next keyframe is complete */
@@ -615,9 +765,13 @@ class RecorderAdapter extends utils.Adapter {
                 if (!this.anomalies) {
                     respond({ error: 'The instance is not ready yet' });
                 } else {
-                    void this.anomalies
-                        .ack(Number.isFinite(id) && id > 0 ? id : null)
-                        .then(count => respond({ count }));
+                    const isOne = Number.isFinite(id) && id > 0;
+                    const anomaly = isOne ? this.anomalies.open().find(open => open.id === id) : undefined;
+                    if (anomaly || !isOne) {
+                        const oid = anomaly && this.storage?.getDpById(anomaly.dp)?.oid;
+                        getPair(this)?.changeRecords?.({ type: 'ack', ...(oid && { oid, rule: anomaly.rule }) });
+                    }
+                    void this.anomalies.ack(isOne ? id : null).then(count => respond({ count }));
                 }
                 break;
             }
@@ -641,6 +795,7 @@ class RecorderAdapter extends utils.Adapter {
                         // the recording must hold everything until now
                         this.flush();
                         void runs.rebuild();
+                        getPair(this)?.changeRecords?.({ type: 'rebuildRuns' });
                         return { result: 'started' };
                     }),
                 );
@@ -1023,6 +1178,10 @@ class RecorderAdapter extends utils.Adapter {
      * deleted - except those with settings of other adapters (`common.custom`).
      */
     private async syncMirrors(): Promise<void> {
+        if (this.isSlave) {
+            // they come from the master
+            return;
+        }
         const enabled = this.config.mirrorStates === true || (this.config.mirrorStates as unknown) === 'true';
         const prefix = `${this.namespace}.mirror.`;
         const view = await this.getObjectViewAsync('system', 'state', {
@@ -1171,6 +1330,12 @@ class RecorderAdapter extends utils.Adapter {
             await this.reportSimulation({ active: false, sourceDay: '', nextAction: '', lastAction: '' });
         }
         await this.setStateAsync('simulation.enabled', simulation.running, true);
+    }
+
+    /** On the slave of a redundant pair: whether the master simulates presence */
+    private async watchSimulation(): Promise<void> {
+        await this.subscribeStatesAsync('simulation.enabled');
+        this.isSimulatedByMaster = (await this.getStateAsync('simulation.enabled'))?.val === true;
     }
 
     /**
@@ -1414,6 +1579,10 @@ class RecorderAdapter extends utils.Adapter {
 
     /** A new anomaly: ioBroker notification (forwarded e.g. by notification-manager) and/or a messenger */
     private async notifyAnomaly(text: string): Promise<void> {
+        if (!this.isActive) {
+            // the master has detected it too
+            return;
+        }
         if (toBool(this.config.anoNotify, true)) {
             await this.registerNotification('recorder', 'anomaly', text);
         }
@@ -1425,6 +1594,9 @@ class RecorderAdapter extends utils.Adapter {
     }
 
     private async reportAnomalies(open: AnomalyRecord[]): Promise<void> {
+        if (this.isSlave) {
+            return;
+        }
         await this.setStateChangedAsync('anomaly.active', open.length > 0, true);
         await this.setStateChangedAsync('anomaly.count', open.length, true);
         await this.setStateChangedAsync('anomaly.list', JSON.stringify(this.anomalyEntries(open.slice(0, 50))), true);
@@ -1559,7 +1731,7 @@ class RecorderAdapter extends utils.Adapter {
 
     /** Reads the devices and runs of all powerprint instances */
     private async importPowerprint(): Promise<void> {
-        if (this.importing || !this.runs) {
+        if (this.importing || !this.runs || !this.isActive) {
             return;
         }
         this.importing = true;
@@ -1673,8 +1845,12 @@ class RecorderAdapter extends utils.Adapter {
         }
         if (id.startsWith(`${this.namespace}.`)) {
             // the own namespace is never recorded; only the commands of replay and simulation are subscribed
-            if (state && !state.ack) {
-                const own = id.substring(this.namespace.length + 1);
+            const own = id.substring(this.namespace.length + 1);
+            if (own === 'simulation.enabled' && state?.ack) {
+                this.isSimulatedByMaster = state.val === true;
+            }
+            // an anomaly is acknowledged on both hosts of a redundant pair
+            if (state && !state.ack && (this.isActive || own === 'anomaly.ack')) {
                 if (own === 'simulation.enabled') {
                     void this.onSimulationCommand(state).catch(e =>
                         this.log.error(`Presence simulation: ${(e as Error).message}`),
@@ -1682,7 +1858,7 @@ class RecorderAdapter extends utils.Adapter {
                 } else if (own === 'anomaly.ack') {
                     void this.anomalies
                         ?.ack(null)
-                        .then(() => this.setStateAsync('anomaly.ack', state.val, true))
+                        .then(() => (this.isSlave ? undefined : this.setStateAsync('anomaly.ack', state.val, true)))
                         .catch(e => this.log.error(`Anomaly detection: ${(e as Error).message}`));
                 } else {
                     void this.onReplayCommand(own, state);
@@ -1712,7 +1888,8 @@ class RecorderAdapter extends utils.Adapter {
         this.stats.update(dp.id, ts, stored.val, changed);
         this.runs?.onValue(dp.id, ts, stored.val);
         // the lights of a running presence simulation are no rare activity
-        if (changed && this.anomalies && !(dp.category === 'light' && this.simulation?.running)) {
+        const isSimulated = this.isActive ? this.simulation?.running : this.isSimulatedByMaster;
+        if (changed && this.anomalies && !(dp.category === 'light' && isSimulated)) {
             this.anomalies
                 .onChange(dp, stored.val, isActive(previous?.val))
                 .catch(e => this.log.error(`Anomaly detection: ${(e as Error).message}`));
@@ -1816,7 +1993,7 @@ class RecorderAdapter extends utils.Adapter {
 
     private async updateInfoStates(force = false): Promise<void> {
         const storage = this.storage;
-        if (!storage) {
+        if (!storage || this.isSlave) {
             return;
         }
         const dbSize = Math.round((storage.sizeBytes() / 1_048_576) * 100) / 100;
@@ -2020,7 +2197,13 @@ class RecorderAdapter extends utils.Adapter {
 
     private onUnload(callback: () => void): void {
         try {
-            for (const timer of [this.keyframeTimer, this.retentionTimer, this.midnightTimer, this.reselectTimer]) {
+            for (const timer of [
+                this.keyframeTimer,
+                this.retentionTimer,
+                this.midnightTimer,
+                this.reselectTimer,
+                this.storedTimer,
+            ]) {
                 if (timer) {
                     this.clearTimeout(timer);
                 }
@@ -2055,6 +2238,7 @@ class RecorderAdapter extends utils.Adapter {
             this.retentionTimer = null;
             this.midnightTimer = null;
             this.reselectTimer = null;
+            this.storedTimer = null;
 
             // node:sqlite is synchronous: the buffer is on disk before the callback is called
             this.flush(undefined, true);

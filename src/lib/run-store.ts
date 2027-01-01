@@ -67,6 +67,11 @@ export interface StoredRun extends TrackedRun {
     dev: number;
 }
 
+/** Both hosts of a redundant pair see the same run, but not exactly the same times */
+export function isSameTime(a: number, b: number): boolean {
+    return Math.abs(a - b) < 60_000;
+}
+
 function parseKind(text: string | null): RunKind {
     return text === 'power' || text === 'estimated' ? text : 'switch';
 }
@@ -143,6 +148,10 @@ export class RunStore {
             throw new Error(`${RUNS_FILE} is not open`);
         }
         return this.db;
+    }
+
+    public getDevice(key: string): StoredDevice | undefined {
+        return this.devices.get(key);
     }
 
     /** All devices that ever had runs */
@@ -276,6 +285,47 @@ export class RunStore {
             .prepare('SELECT * FROM run WHERE dev = ? AND endTs >= ? ORDER BY start, endTs')
             .all(device.id, from)
             .map(toRun);
+    }
+
+    /** The runs that ended at `from` or later and started at `until` or before, in the order of their end */
+    public readRunsBetween(from: number, until: number, limit: number): StoredRun[] {
+        return this.database
+            .prepare('SELECT * FROM run WHERE endTs >= ? AND start <= ? ORDER BY endTs, id LIMIT ?')
+            .all(from, until, limit)
+            .map(toRun);
+    }
+
+    /**
+     * Stores runs of the other host of a redundant pair. They replace the ones that overlap with them, as this host only
+     * knows a part of a run in which it was off
+     *
+     * @param runs the runs
+     * @param states trackers of devices that run right now
+     */
+    public adoptRuns(runs: StoredRun[], states: [StoredDevice, TrackerState][]): void {
+        const db = this.database;
+        const read = db.prepare('SELECT * FROM run WHERE dev = ? AND start < ? AND endTs > ?');
+        const remove = db.prepare('DELETE FROM run WHERE dev = ? AND start < ? AND endTs > ?');
+        transaction(db, () => {
+            for (const run of runs) {
+                const isKnown = read
+                    .all(run.dev, run.end, run.start)
+                    .map(toRun)
+                    .some(own => !own.approx && isSameTime(own.start, run.start) && isSameTime(own.end, run.end));
+                if (!isKnown) {
+                    remove.run(run.dev, run.end, run.start);
+                    this.insert([run]);
+                }
+            }
+            const update = db.prepare('UPDATE dev SET state = ? WHERE id = ?');
+            for (const [device, state] of states) {
+                if (state.run) {
+                    remove.run(device.id, state.ts, state.run.start);
+                }
+                update.run(JSON.stringify(state), device.id);
+                device.state = state;
+            }
+        });
     }
 
     /** The start of the oldest run */

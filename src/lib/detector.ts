@@ -642,7 +642,7 @@ export class AnomalyDetector {
      *
      * @param id the ID, `null` for all
      */
-    public async ack(id: number | null): Promise<number> {
+    public async ack(id: number | { dp: number; rule: string } | null): Promise<number> {
         const count = this.tracker.ack(id, this.host.now());
         if (count) {
             await this.report();
@@ -655,7 +655,13 @@ export class AnomalyDetector {
         return this.enabled ? this.tracker.list() : [];
     }
 
-    private async report(): Promise<void> {
+    /** An anomaly of the time in which this host was off, from the other host of a redundant pair */
+    public adopt(anomaly: Omit<AnomalyRecord, 'id'>): void {
+        this.tracker.adopt(anomaly);
+    }
+
+    /** Writes the open anomalies into the states */
+    public async report(): Promise<void> {
         try {
             await this.host.report(this.open());
         } catch (e) {

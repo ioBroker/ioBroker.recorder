@@ -152,6 +152,16 @@
       "custom": "json",
       "tab": "html"
     },
+    "redundancy": {
+      "supportedModes": [
+        "cold",
+        "warm"
+      ],
+      "mode": "warm",
+      "ownFiles": [
+        "recorder.%INSTANCE%"
+      ]
+    },
     "adminTab": {
       "singleton": false,
       "name": {

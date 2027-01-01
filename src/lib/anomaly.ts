@@ -424,6 +424,25 @@ export class AnomalyTracker {
     }
 
     /**
+     * An anomaly that the other host of a redundant pair has detected while this one was off.
+     *
+     * @param record the anomaly
+     */
+    public adopt(record: Omit<AnomalyRecord, 'id'>): void {
+        const key = AnomalyTracker.key(record.dp, record.rule);
+        const isOpen = record.endTs === null;
+        if (isOpen && this.running.has(key)) {
+            // this host has detected it too
+            return;
+        }
+        const anomaly = { id: this.store.insertAnomaly(record), ...record };
+        this.lastRaised.set(key, Math.max(this.lastRaised.get(key) ?? 0, record.ts));
+        if (isOpen) {
+            this.running.set(key, anomaly);
+        }
+    }
+
+    /**
      * A lasting condition: an anomaly when it holds `minDuration`, over when it no longer holds.
      *
      * @param dp `dp.id`
@@ -525,13 +544,17 @@ export class AnomalyTracker {
     /**
      * Acknowledges one or all open anomalies; the number acknowledged.
      *
-     * @param id the ID, `null` for all
+     * @param id the ID, `null` for all; or datapoint and rule, as the other host of a redundant pair has other IDs
      * @param now the current time
      */
-    public ack(id: number | null, now: number): number {
+    public ack(id: number | { dp: number; rule: string } | null, now: number): number {
         let count = 0;
+        const isMeant = (anomaly: AnomalyRecord): boolean =>
+            typeof id === 'object'
+                ? id === null || (anomaly.dp === id.dp && anomaly.rule === id.rule)
+                : anomaly.id === id;
         for (const [key, anomaly] of [...this.running]) {
-            if (anomaly.ackTs === null && (id === null || anomaly.id === id)) {
+            if (anomaly.ackTs === null && isMeant(anomaly)) {
                 anomaly.ackTs = now;
                 count++;
                 if (CONDITION_RULES.has(anomaly.rule)) {
