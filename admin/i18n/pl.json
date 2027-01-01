@@ -140,5 +140,12 @@
     "Compute": "Oblicz",
     "Cancel": "Anuluj",
     "Take over the devices of powerprint": "Przejmuj urządzenia z powerprint",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint rozpoznaje urządzenia bez własnego licznika na podstawie mocy całego domu. Ich zużycie jest oszacowane."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint rozpoznaje urządzenia bez własnego licznika na podstawie mocy całego domu. Ich zużycie jest oszacowane.",
+    "Exceptions for single windows and rooms": "Wyjątki dla pojedynczych okien i pomieszczeń",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "Na przykład okno, które w nocy jest zawsze otwarte. Pusta temperatura lub czas: wartość ogólna. Okno ma pierwszeństwo przed swoim pomieszczeniem.",
+    "State of the window or door": "Stan okna lub drzwi",
+    "or room": "lub pomieszczenie",
+    "Never report": "Nigdy nie zgłaszaj",
+    "Colder than (°C)": "Zimniej niż (°C)",
+    "For at least (min)": "Przez co najmniej (min)"
 }

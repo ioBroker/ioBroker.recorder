@@ -57,7 +57,7 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/selection.ts` | `computeSelection()` (pure, the four levels) and `DeviceDetection` (cached type detector) |
 | `src/lib/categories.ts` | the 10 categories: detector types, recorded state names, fallback roles, negative roles |
 | `src/lib/aggregator.ts` | 5 minute aggregates (min, max, mean of samples, last) for class "aggregated" |
-| `src/lib/preview.ts` | size estimate and the HTML table of the admin tab "Preview" |
+| `src/lib/preview.ts` | size estimate (recording, and the statistics that are kept for a year) and the HTML table of the admin tab "Preview" |
 | `src/lib/filter.ts` | frequency filter: `filterRuleFor` (defaults per role, role rules), `ChangeFilter`, `RateMeter`, `nextRate` |
 | `src/lib/walk.ts` | walk into the past: `readSnapshot`, `readChanges` (replay), `readEventList` (journal), `readTimeline` |
 | `src/lib/walk-types.ts` | request and answer types of `getSnapshot` / `getEvents` / `getTimeline`, also imported by the tab |
@@ -140,6 +140,15 @@ A temperature in °F (`unit` `°F`/`℉`) is dropped if a selected sibling whose
 instead of F at one position is in °C (`temperatureF`/`temperatureC`, `temperature100F`/`temperature100C`
 of Shelly, `temp_f`/`temp_c`), unless named by the user. This runs before the alias step, so a °C
 state replaced by its alias still covers its °F twin.
+
+Settings of adapters (`isAdapterSetting`: `javascript.N.scriptEnabled.*`, `alexa2.N.Smart-Home-Devices.*.#includeInAllQuery`)
+are hidden from the type detector, not only dropped afterwards: it took `#includeInAllQuery` for the switch of the
+device and missed `powerState`.
+
+Weather forecasts (`isForecast`, only candidates of the categories weather and climate) are dropped by the role
+(`.forecast.N`) or by the folders: `forecast*` unless `current*` follows (`forecast.current`, `ForecastHourly.Current`
+are the weather of now), and `hourly` / `daily` / `minutely` / `day_night` followed by a numbered folder. The role is not
+enough: hours of a forecast often have the roles of current values. Forecasts of energy (PV) are kept.
 
 Named by the user (`namedByUser`, both duplicate rules): custom `always` or an include pattern without
 wildcard (`PatternList.names`). A match of a wildcard pattern is no such choice.
@@ -338,7 +347,8 @@ tab (`Runs.tsx`), answered by `getRuns`.
     5 recorded durations.
   - `cold` (windows/doors): open while the outdoor temperature (`anoOutdoor`, else the first recorded
     weather `value.temperature*` without forecast/min/max/feel/dew/day) is below `anoColdTemp` for
-    `anoColdMinutes`; needs no profile.
+    `anoColdMinutes`; needs no profile. Exceptions in `anoColdRules` (`coldLimit`): the state itself (or the
+    target of its alias) wins over its channel, device and room.
   - `racing`: the hourly changes >= 60 and > `anoRacingFactor` x usual; also every throttling by the
     burst limit (`onThrottle`, no profile needed).
 - **Tracker**: conditions (`value`, `silent`, `long`, `cold`) run until they no longer hold (`endTs`);

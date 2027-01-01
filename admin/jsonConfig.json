@@ -1141,6 +1141,56 @@
                     "lg": 6,
                     "xl": 6
                 },
+                "anoColdRules": {
+                    "type": "table",
+                    "label": "Exceptions for single windows and rooms",
+                    "help": "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.",
+                    "newLine": true,
+                    "hidden": "!data.anomalies || !data.anoCold",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "objectId",
+                            "attr": "id",
+                            "title": "State of the window or door",
+                            "width": "35%",
+                            "default": ""
+                        },
+                        {
+                            "type": "room",
+                            "attr": "room",
+                            "title": "or room",
+                            "width": "20%",
+                            "default": ""
+                        },
+                        {
+                            "type": "checkbox",
+                            "attr": "ignore",
+                            "title": "Never report",
+                            "default": false
+                        },
+                        {
+                            "type": "number",
+                            "attr": "temp",
+                            "title": "Colder than (°C)",
+                            "min": -30,
+                            "max": 30,
+                            "default": ""
+                        },
+                        {
+                            "type": "number",
+                            "attr": "minutes",
+                            "title": "For at least (min)",
+                            "min": 0,
+                            "max": 1440,
+                            "default": ""
+                        }
+                    ]
+                },
                 "anoRacing": {
                     "type": "checkbox",
                     "label": "Racing datapoint",

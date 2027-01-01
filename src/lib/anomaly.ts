@@ -10,6 +10,18 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const WEEK_HOURS = 168;
 
+/** Exception from the rule `cold`: a bedroom window that is open every night */
+export interface ColdRule {
+    /** ID of a window (state, channel or device) or of a room (`enum.rooms.…`) */
+    id: string;
+    /** Never report */
+    ignore: boolean;
+    /** °C, `null`: the general value */
+    temp: number | null;
+    /** `null`: the general value */
+    minutes: number | null;
+}
+
 export interface AnomalySettings {
     value: boolean;
     rare: boolean;
@@ -33,6 +45,8 @@ export interface AnomalySettings {
     coldTemp: number;
     /** ... for this many minutes */
     coldMinutes: number;
+    /** ... with exceptions for single windows, doors and rooms */
+    coldRules: ColdRule[];
     /** Racing: this many times the usual changes per hour */
     racingFactor: number;
     /** At most one anomaly per datapoint and rule in this many hours */
@@ -56,6 +70,7 @@ export const DEFAULT_ANOMALY_SETTINGS: AnomalySettings = {
     longFactor: 1.5,
     coldTemp: 5,
     coldMinutes: 30,
+    coldRules: [],
     racingFactor: 10,
     quietHours: 12,
     learnDays: 14,
@@ -274,6 +289,47 @@ export function longLimit(baseline: Baseline, settings: AnomalySettings): number
         return null;
     }
     return Math.max(settings.longFactor * baseline.onP95, 30 * MINUTE);
+}
+
+function isWithin(oid: string, id: string): boolean {
+    return oid === id || oid.startsWith(`${id}.`);
+}
+
+/**
+ * When a window or door counts as open in the cold; `null`: never. The closest exception counts: the state
+ * itself before its channel, its device and its room.
+ *
+ * @param oids the object ID of the datapoint, and of the state it is an alias of
+ * @param settings the settings
+ * @param membersOf the members of a room
+ */
+export function coldLimit(
+    oids: string[],
+    settings: Pick<AnomalySettings, 'coldTemp' | 'coldMinutes' | 'coldRules'>,
+    membersOf: (enumId: string) => string[],
+): { temp: number; minutes: number } | null {
+    let found: ColdRule | null = null;
+    let rank = -1;
+    for (const rule of settings.coldRules) {
+        let r = -1;
+        if (rule.id.startsWith('enum.')) {
+            if (membersOf(rule.id).some(member => oids.some(oid => isWithin(oid, member)))) {
+                r = 0;
+            }
+        } else if (oids.includes(rule.id)) {
+            r = Infinity;
+        } else if (oids.some(oid => isWithin(oid, rule.id))) {
+            r = rule.id.length;
+        }
+        if (r > rank) {
+            rank = r;
+            found = rule;
+        }
+    }
+    if (found?.ignore) {
+        return null;
+    }
+    return { temp: found?.temp ?? settings.coldTemp, minutes: found?.minutes ?? settings.coldMinutes };
 }
 
 /**

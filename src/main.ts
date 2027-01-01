@@ -7,7 +7,7 @@ import * as utils from '@iobroker/adapter-core';
 import { sendResponse, type IobDataEntry } from '@iobroker/aggregate';
 
 import { Aggregator } from './lib/aggregator';
-import { DEFAULT_ANOMALY_SETTINGS, isActive, type AnomalySettings } from './lib/anomaly';
+import { DEFAULT_ANOMALY_SETTINGS, isActive, type AnomalySettings, type ColdRule } from './lib/anomaly';
 import { categoryModes } from './lib/categories';
 import {
     ChangeFilter,
@@ -28,6 +28,7 @@ import { RunStore } from './lib/run-store';
 import type { RunsRequest } from './lib/run-types';
 import { estimateSize, renderHighFrequency, renderPreview, summaryText } from './lib/preview';
 import {
+    aliasTarget,
     buildEnumIndex,
     computeSelection,
     DeviceDetection,
@@ -1299,10 +1300,41 @@ class RecorderAdapter extends utils.Adapter {
             longFactor: toFloat(c.anoLongFactor, 1, 20, d.longFactor),
             coldTemp: toFloat(c.anoColdTemp, -30, 30, d.coldTemp),
             coldMinutes: toInt(c.anoColdMinutes, 0, 1440, d.coldMinutes),
+            coldRules: this.coldRules(),
             racingFactor: toFloat(c.anoRacingFactor, 2, 1000, d.racingFactor),
             quietHours: toFloat(c.anoQuietHours, 0, 168, d.quietHours),
             learnDays: toInt(c.anoLearnDays, 7, 56, d.learnDays),
         };
+    }
+
+    /** The table "Exceptions" of the rule "Window open in the cold" */
+    private coldRules(): ColdRule[] {
+        const rows: unknown[] = Array.isArray(this.config.anoColdRules) ? this.config.anoColdRules : [];
+        const rules: ColdRule[] = [];
+        for (const row of rows as {
+            id?: unknown;
+            room?: unknown;
+            ignore?: unknown;
+            temp?: unknown;
+            minutes?: unknown;
+        }[]) {
+            const temp = toFloat(row?.temp, -30, 30, NaN);
+            const minutes = toFloat(row?.minutes, 0, 1440, NaN);
+            const limits = {
+                ignore: toBool(row?.ignore, false),
+                temp: Number.isNaN(temp) ? null : temp,
+                minutes: Number.isNaN(minutes) ? null : minutes,
+            };
+            const id = typeof row?.id === 'string' ? row.id.trim() : '';
+            if (id) {
+                rules.push({ id, ...limits });
+            }
+            // "none" has no enum prefix
+            if (typeof row?.room === 'string' && row.room.startsWith('enum.rooms.')) {
+                rules.push({ id: row.room, ...limits });
+            }
+        }
+        return rules;
     }
 
     private detectorHost(): DetectorHost {
@@ -1313,6 +1345,11 @@ class RecorderAdapter extends utils.Adapter {
             value: dp => this.cache.get(dp)?.val ?? null,
             away: () => (this.simTrigger ? this.triggerAway : null),
             outdoorTemperature: () => this.outdoorTemperature(),
+            enumMembers: id => this.objects[id]?.common?.members ?? [],
+            aliasTarget: oid => {
+                const obj = this.objects[oid];
+                return obj?.type === 'state' ? aliasTarget(obj) : null;
+            },
             notify: (_anomaly, text) => this.notifyAnomaly(text),
             report: open => this.reportAnomalies(open),
             now: () => Date.now(),

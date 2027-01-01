@@ -34,13 +34,19 @@ weitergibt (der Alias wird aufgezeichnet), und eine Temperatur in °F neben ders
 aufgezeichnet werden, muss er mit seiner vollen ID in einem Einschlussmuster stehen oder auf "immer
 aufzeichnen" gesetzt sein; ein Muster mit `*` genügt nicht.
 
+Ebenfalls weggelassen werden Wettervorhersagen (aufgezeichnet wird nur das aktuelle Wetter) und Schalter, die
+ein Adapter nur für sich selbst anlegt: `scriptEnabled` von javascript und `#includeInAllQuery` von alexa2.
+Ein Einschlussmuster (z. B. `*.ForecastDaily.*`) zeichnet sie trotzdem auf.
+
 Die Kategorien Licht, Beschattung, Heizung und Klima, Fenster und Türen, Sicherheit, Schalter und
 Steckdosen, Medien, Wetter und Energie lassen sich jeweils abschalten, aufzeichnen oder zu
 5-Minuten-Werten aggregieren. Bewegung und Anwesenheit sind zum Schutz der Privatsphäre
 standardmäßig **aus**; Energie wird standardmäßig aggregiert.
 
 Der Reiter "Vorschau" in den Instanzeinstellungen zeigt schon vor dem Speichern, welche Datenpunkte
-aufgezeichnet würden, mit Begründung und geschätzter Größe.
+aufgezeichnet würden, mit Begründung und geschätzter Größe. Die Schätzung enthält auch die stündliche
+Statistik für die Anomalieerkennung: Sie wird unabhängig von der Aufbewahrung ein Jahr lang behalten und
+braucht rund 0,6 MB pro Datenpunkt und Jahr.
 
 ## Frequenzfilter
 
@@ -463,6 +469,9 @@ Sie starten nach 7 Tagen.
   Abwesenheit meldet, wird jede Bewegung und jedes Öffnen einer Tür oder eines Fensters gemeldet.
 - **Außentemperatur**: der eingestellte Datenpunkt, sonst eine aufgezeichnete aktuelle
   Wettertemperatur.
+- **Ausnahmen von "Fenster offen bei Kälte"**: Einzelne Fenster und Türen oder ganze Räume lassen sich
+  ausnehmen oder bekommen eine eigene Temperatur und Dauer, z. B. das Schlafzimmerfenster, das jede Nacht
+  offen ist. Ein Fenster hat Vorrang vor seinem Raum.
 - **Ruhezeit**: höchstens eine Meldung pro Datenpunkt und Regel innerhalb von 12 Stunden. Ein Zustand
   (Fenster bei Kälte, stiller Sensor ...) endet von selbst, wenn er nicht mehr zutrifft.
 - **Ausgabe**: `recorder.0.anomaly.active`, `count`, `list` (JSON) und `last`; eine
