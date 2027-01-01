@@ -5,6 +5,8 @@ import {
     ENERGY_STATES,
     categoryOfRole,
     categoryOfType,
+    isAdapterSetting,
+    isForecast,
     isNegativeRole,
     type CategoryKey,
     type CategoryMode,
@@ -337,6 +339,9 @@ interface DetectedState extends Candidate {
     id: string;
 }
 
+/** Categories whose values weather adapters also give as a forecast */
+const FORECAST_CATEGORIES = new Set<CategoryKey>(['weather', 'climate']);
+
 /** After this many detector calls, `update()` gives the event loop a chance */
 const DETECT_CHUNK = 200;
 
@@ -379,6 +384,7 @@ export class DeviceDetection {
         keys: string[],
         pause?: () => Promise<void>,
     ): Promise<Map<string, Candidate>> {
+        keys = DeviceDetection.visible(keys);
         const todo = this.prepare(objects, keys);
         const detect = this.createDetect(objects, keys);
         for (let i = 0; i < todo.length; i++) {
@@ -392,12 +398,21 @@ export class DeviceDetection {
 
     /** Synchronous variant of `update()` */
     public updateSync(objects: Record<string, ioBroker.Object>, keys: string[]): Map<string, Candidate> {
+        keys = DeviceDetection.visible(keys);
         const todo = this.prepare(objects, keys);
         const detect = this.createDetect(objects, keys);
         for (const id of todo) {
             detect(id);
         }
         return this.byState(keys);
+    }
+
+    /**
+     * The detector does not see the settings of adapters: it would take `#includeInAllQuery` for the switch of
+     * the device and miss the real one.
+     */
+    private static visible(keys: string[]): string[] {
+        return keys.filter(id => !isAdapterSetting(id));
     }
 
     /** Returns the IDs that have to be examined and forgets their old results */
@@ -447,7 +462,7 @@ export class DeviceDetection {
 
     private isCandidate(objects: Record<string, ioBroker.Object>, id: string, parentsWithStates: Set<string>): boolean {
         const obj = objects[id];
-        if (!obj || isOwnOrSystem(id, this.ownNamespace)) {
+        if (!obj || isOwnOrSystem(id, this.ownNamespace) || isAdapterSetting(id)) {
             return false;
         }
         if (obj.type === 'channel') {
@@ -534,7 +549,8 @@ export class DeviceDetection {
  *
  * 1. type detector: detected devices and the meaning of their states give the category
  * 2. enums: with `requireEnum` only states in a room or function
- * 3. roles: positive list for states without a detected device, negative list for all
+ * 3. roles: positive list for states without a detected device, negative list for all; settings of adapters
+ *    and weather forecasts are left out
  * 4. manual rules: include and exclude patterns, then the per-state setting `common.custom`
  *
  * @param objects all objects of the types state, channel, device, folder and enum
@@ -586,6 +602,14 @@ export function computeSelection(
                 if (category) {
                     candidate = { category: category.key, devType: null, reason: `Role ${role}` };
                 }
+            }
+            if (isAdapterSetting(id)) {
+                drop('setting of an adapter');
+                candidate = null;
+            }
+            if (candidate && FORECAST_CATEGORIES.has(candidate.category) && isForecast(id, role)) {
+                drop('weather forecast');
+                candidate = null;
             }
             if (candidate && isNegativeRole(role)) {
                 drop('negative role');

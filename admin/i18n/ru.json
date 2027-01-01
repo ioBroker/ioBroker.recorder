@@ -140,5 +140,12 @@
     "Compute": "Рассчитать",
     "Cancel": "Отмена",
     "Take over the devices of powerprint": "Брать устройства из powerprint",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint распознаёт устройства без собственного счётчика по общей мощности дома. Их потребление — это оценка."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint распознаёт устройства без собственного счётчика по общей мощности дома. Их потребление — это оценка.",
+    "Exceptions for single windows and rooms": "Исключения для отдельных окон и комнат",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "Например, окно, которое ночью всегда открыто. Температура или длительность не указаны: общее значение. Окно важнее своей комнаты.",
+    "State of the window or door": "Состояние окна или двери",
+    "or room": "или комната",
+    "Never report": "Никогда не сообщать",
+    "Colder than (°C)": "Холоднее чем (°C)",
+    "For at least (min)": "Не менее (min)"
 }

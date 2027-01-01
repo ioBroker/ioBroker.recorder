@@ -33,12 +33,18 @@ Duplicates are left out automatically: the target of an alias that passes its va
 `temperatureF` / `temperatureC` of Shelly devices). To record such a duplicate as well, name it in an
 include pattern with its full ID or set it to "always record"; a pattern with `*` is not enough.
 
+Weather forecasts are left out as well, only the current weather is recorded, and so are switches of an
+adapter for itself: `scriptEnabled` of javascript and `#includeInAllQuery` of alexa2. An include pattern
+(e.g. `*.ForecastDaily.*`) records them nevertheless.
+
 The categories light, shading, heating and climate, windows and doors, security, switches and
 sockets, media, weather and energy can each be switched off, recorded or aggregated to 5 minute
 values. Motion and presence are **off** by default for privacy; energy is aggregated by default.
 
 The tab "Preview" in the instance settings shows which states would be recorded, with the reason
-and a size estimate, before the settings are saved.
+and a size estimate, before the settings are saved. The estimate also contains the hourly statistics for the
+anomaly detection: they are kept for a year, independently of the retention, and need about 0.6 MB per
+state and year.
 
 ## Frequency filter
 
@@ -445,6 +451,9 @@ datapoint" need the counted updates, which the recording does not contain: they 
 - **Absence**: while the absence state of the tab "Presence simulation" reports absence, every
   motion and every opening of a door or window is reported.
 - **Outdoor temperature**: the configured state, otherwise a recorded current weather temperature.
+- **Exceptions from "Window open in the cold"**: single windows and doors or whole rooms can be left out, or get
+  a temperature and duration of their own, e.g. the bedroom window that is open every night. A window wins
+  over its room.
 - **Quiet time**: at most one report per state and rule within 12 hours. A condition (cold window,
   silent sensor ...) ends by itself when it no longer holds.
 - **Output**: `recorder.0.anomaly.active`, `count`, `list` (JSON) and `last`; an ioBroker
@@ -501,6 +510,12 @@ Requires Node.js 22.19 or newer (`node:sqlite`, no native module).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Weather forecasts are not recorded automatically, only the current weather; an include pattern (e.g. `*.ForecastDaily.*`) records them nevertheless
+* (GermanBluefox) The switches `scriptEnabled` of javascript and `#includeInAllQuery` of alexa2 are not recorded automatically; the real switch of such an alexa2 device is recorded instead
+* (GermanBluefox) The size estimate contains the hourly statistics of the anomaly detection, which are kept for a year, and tells the final size of the database
+* (GermanBluefox) Added exceptions for single windows and rooms to the rule "Window open in the cold"
+
 ### 0.4.2 (2026-12-27)
 * (GermanBluefox) The line "Recording ... states" is logged only at the start and when the selection has changed, not whenever another adapter changes an object
 

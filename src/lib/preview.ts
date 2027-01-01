@@ -1,10 +1,14 @@
 import { categoryLabel, type SelectedDp, type SelectionResult } from './selection';
+import { STATISTICS_DAYS, WEEK_HOURS } from './stats';
 import { DpClass } from './types';
 
 /** Measured size of one row incl. indexes (load test of milestone 1) */
 const EVENT_BYTES = 70;
 const AGGREGATE_BYTES = 50;
 const KEYFRAME_BYTES = 35;
+/** One row per datapoint and hour in `stat_hour`, and per datapoint and hour of the week in `profile` */
+const STATISTICS_BYTES = 70;
+const PROFILE_BYTES = 42;
 /** Assumed changes per day of a datapoint without measured data */
 const DEFAULT_CHANGES: Record<DpClass, number> = {
     [DpClass.Discrete]: 20,
@@ -17,16 +21,19 @@ const MAX_ROWS = 1000;
 
 export interface SizeEstimate {
     count: number;
-    /** MB per 30 days */
+    /** Growth in MB per 30 days: recording and statistics */
     mbPerMonth: number;
-    /** MB for the configured retention */
+    /** MB of the recording for the configured retention */
     mbRetention: number;
+    /** MB of the statistics of the anomaly detection, when they reach back `STATISTICS_DAYS` */
+    mbStatistics: number;
     /** How many datapoints have measured rates (the others are assumed) */
     measured: number;
 }
 
 /**
- * Estimates the database size of a selection.
+ * Estimates the database size of a selection. The statistics of the anomaly detection are collected for every
+ * datapoint and kept for a year, whatever the retention of the recording is.
  *
  * @param selected the selected datapoints
  * @param changesPerDay measured changes per day by object ID (from the recorded data)
@@ -51,13 +58,23 @@ export function estimateSize(
         }
         bytesPerDay += 24 * KEYFRAME_BYTES;
     }
-    const mb = (days: number): number => Math.round((bytesPerDay * days) / 1_048_576);
-    return { count: selected.length, mbPerMonth: mb(30), mbRetention: mb(retentionDays), measured };
+    const statisticsPerDay = selected.length * 24 * STATISTICS_BYTES;
+    const profiles = selected.length * WEEK_HOURS * PROFILE_BYTES;
+    const mb = (bytes: number): number => Math.round(bytes / 1_048_576);
+    return {
+        count: selected.length,
+        mbPerMonth: mb((bytesPerDay + statisticsPerDay) * 30),
+        mbRetention: mb(bytesPerDay * retentionDays),
+        mbStatistics: mb(statisticsPerDay * STATISTICS_DAYS + profiles),
+        measured,
+    };
 }
 
 const TEXTS = {
     en: {
-        summary: '%count states, about %month MB per month (%retention MB for %days days)',
+        summary:
+            '%count states, about %month MB per month. Final size about %total MB: %retention MB recording (%days days) ' +
+            'and %statistics MB statistics for the anomaly detection (1 year)',
         measured: 'Rates measured for %measured states, assumed for the others.',
         duration: 'Examined %examined states in %ms ms.',
         dropped: 'Not recorded',
@@ -85,7 +102,9 @@ const TEXTS = {
         throttledAt: 'throttled at %time',
     },
     de: {
-        summary: '%count Datenpunkte, ca. %month MB pro Monat (%retention MB für %days Tage)',
+        summary:
+            '%count Datenpunkte, ca. %month MB pro Monat. Endgültige Größe ca. %total MB: %retention MB Aufzeichnung (%days Tage) ' +
+            'und %statistics MB Statistik für die Anomalieerkennung (1 Jahr)',
         measured: 'Raten für %measured Datenpunkte gemessen, für die übrigen geschätzt.',
         duration: '%examined Datenpunkte in %ms ms geprüft.',
         dropped: 'Nicht aufgezeichnet',
@@ -129,6 +148,8 @@ export function summaryText(estimate: SizeEstimate, retentionDays: number, lang:
         count: estimate.count,
         month: estimate.mbPerMonth,
         retention: estimate.mbRetention,
+        statistics: estimate.mbStatistics,
+        total: estimate.mbRetention + estimate.mbStatistics,
         days: retentionDays,
     });
 }

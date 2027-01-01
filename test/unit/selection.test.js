@@ -274,6 +274,98 @@ describe('selection', () => {
         assert.strictEqual(target({ type: 'number', alias: { id: 'a.0.missing' } }), null);
     });
 
+    it('does not take the settings of adapters for devices', () => {
+        const objects = {};
+        const add = (id, type, common = {}) =>
+            (objects[id] = { _id: id, type, common: { name: id, ...common }, native: {} });
+        const sw = { role: 'switch', type: 'boolean', read: true, write: true };
+        add('javascript.0.scriptEnabled', 'channel');
+        add('javascript.0.scriptEnabled.Light', 'folder');
+        add('javascript.0.scriptEnabled.Light.Hall', 'state', { ...sw, role: 'switch.active' });
+        add('javascript.0.scriptEnabled.Alarm', 'state', { ...sw, role: 'switch.active' });
+        add('javascript.0.light', 'state', { ...sw, role: 'switch.light' });
+        const plug = 'alexa2.0.Smart-Home-Devices.plug';
+        add(plug, 'channel');
+        add(`${plug}.#includeInAllQuery`, 'state', sw);
+        add(`${plug}.powerState`, 'state', sw);
+
+        const result = computeSelection(objects, config());
+        // the detector took #includeInAllQuery for the switch of the plug and missed powerState
+        assert.deepStrictEqual([...result.selected.keys()].sort(), [`${plug}.powerState`, 'javascript.0.light']);
+        assert.strictEqual(result.selected.get(`${plug}.powerState`).category, 'sockets');
+        assert.strictEqual(result.dropped['setting of an adapter'], 3);
+
+        // an incremental update does not find them either
+        const detection = new DeviceDetection('recorder.0');
+        const keys = Object.keys(objects).sort();
+        detection.updateSync(objects, keys);
+        detection.invalidate('javascript.0.scriptEnabled.Alarm');
+        detection.invalidate(`${plug}.#includeInAllQuery`);
+        assert.deepStrictEqual(
+            [...computeSelection(objects, config(), detection.updateSync(objects, keys), keys).selected.keys()].sort(),
+            [`${plug}.powerState`, 'javascript.0.light'],
+        );
+
+        // on request they are recorded
+        const wanted = computeSelection(objects, config({ includePatterns: ['javascript.0.scriptEnabled.*'] }));
+        assert.ok(wanted.selected.has('javascript.0.scriptEnabled.Light.Hall'));
+    });
+
+    it('leaves out weather forecasts, but not the current weather', () => {
+        const objects = {};
+        const add = (id, type, common = {}) =>
+            (objects[id] = { _id: id, type, common: { name: id, ...common }, native: {} });
+        const value = (id, role, unit) => add(id, 'state', { role, type: 'number', unit, read: true, write: false });
+        const weather = (id, suffix = '') => {
+            add(id, 'channel');
+            add(`${id}.icon`, 'state', { role: 'weather.icon', type: 'string', read: true, write: false });
+            value(`${id}.temperature`, `value.temperature${suffix}`, '°C');
+            value(`${id}.humidity`, `value.humidity${suffix}`, '%');
+        };
+        // daswetter
+        const day = 'daswetter.0.location_1.ForecastDaily.Day_1';
+        add(day, 'channel');
+        add(`${day}.symbol_URL`, 'state', { role: 'weather.icon.forecast.0', type: 'string', read: true });
+        value(`${day}.Temperature_Min`, 'value.temperature.min.forecast.0', '°C');
+        value(`${day}.Temperature_Max`, 'value.temperature.max.forecast.0', '°C');
+        value(`${day}.Humidity`, 'value.humidity.forecast.0', '%');
+        weather('daswetter.0.location_1.ForecastHourly.Hour_1');
+        weather('daswetter.0.location_1.ForecastHourly.Current');
+        // pirate-weather
+        weather('pirate-weather.0.weather.currently');
+        weather('pirate-weather.0.weather.hourly.00');
+        weather('pirate-weather.0.weather.daily.01', '.forecast.1');
+        weather('pirate-weather.0.weather.day_night.00');
+        // accuweather, open-meteo-weather, openweathermap
+        weather('accuweather.0.Current');
+        weather('accuweather.0.Hourly.h0');
+        weather('open-meteo-weather.0.Home.weather.forecast.day1');
+        weather('openweathermap.0.forecast.current');
+        weather('openweathermap.0.forecast.day0');
+        // no weather
+        value('0_userdata.0.heating.daily.temperature', 'value.temperature', '°C');
+        value('0_userdata.0.pv.forecast.tomorrow', 'value.energy', 'kWh');
+
+        const result = computeSelection(objects, config());
+        assert.deepStrictEqual([...result.selected.keys()].sort(), [
+            '0_userdata.0.heating.daily.temperature',
+            '0_userdata.0.pv.forecast.tomorrow',
+            'accuweather.0.Current.humidity',
+            'accuweather.0.Current.temperature',
+            'daswetter.0.location_1.ForecastHourly.Current.humidity',
+            'daswetter.0.location_1.ForecastHourly.Current.temperature',
+            'openweathermap.0.forecast.current.humidity',
+            'openweathermap.0.forecast.current.temperature',
+            'pirate-weather.0.weather.currently.humidity',
+            'pirate-weather.0.weather.currently.temperature',
+        ]);
+        assert.ok(result.dropped['weather forecast'] >= 14, JSON.stringify(result.dropped));
+
+        // on request they are recorded
+        const wanted = computeSelection(objects, config({ includePatterns: ['*.ForecastDaily.*'] }));
+        assert.ok(wanted.selected.has(`${day}.Temperature_Max`));
+    });
+
     it('keeps motion off by default for privacy', () => {
         assert.ok(!computeSelection(createObjects(), config()).selected.has('zigbee.0.motion.occupancy'));
         const on = computeSelection(createObjects(), config({ categories: categoryModes({ catMotion: 'on' }) }));

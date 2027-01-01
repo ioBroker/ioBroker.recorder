@@ -140,5 +140,12 @@
     "Cancel": "Cancel",
     "A state of the device": "A state of the device",
     "Take over the devices of powerprint": "Take over the devices of powerprint",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.",
+    "Exceptions for single windows and rooms": "Exceptions for single windows and rooms",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.",
+    "State of the window or door": "State of the window or door",
+    "or room": "or room",
+    "Never report": "Never report",
+    "Colder than (°C)": "Colder than (°C)",
+    "For at least (min)": "For at least (min)"
 }

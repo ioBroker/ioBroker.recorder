@@ -223,6 +223,53 @@ export function isNegativeRole(role: string | undefined): boolean {
     return NEGATIVE_ROLES.some(r => roleMatches(role, r));
 }
 
+/** Switches of an adapter for itself that look like the switch of a device */
+const ADAPTER_SETTINGS = [
+    // starts and stops a script
+    /^javascript\.\d+\.scriptEnabled\./,
+    // whether alexa2 asks for the values of a smart home device
+    /^alexa2\.\d+\.Smart-Home-Devices\..+\.#includeInAllQuery$/,
+];
+
+/** A setting of an adapter: says nothing about the house and is no state of the device it lies in */
+export function isAdapterSetting(id: string): boolean {
+    return ADAPTER_SETTINGS.some(r => r.test(id));
+}
+
+/** `value.temperature.min.forecast.0` */
+const FORECAST_ROLE = /\.forecast(\.|$)/;
+/** `ForecastDaily.Day_1`, `forecast.day0`, `forecastPeriod.0p` */
+const FORECAST_FOLDER = /^forecast/i;
+/** `forecast.current`, `ForecastHourly.Current`: the weather of now */
+const CURRENT_FOLDER = /^current/i;
+/** `hourly.00`, `Daily.Day1`, `day_night.00`: a folder per period, each with a number */
+const PERIODS_FOLDER = /^(minutely|hourly|daily|day_?night)$/i;
+const NUMBERED_FOLDER = /^\D*\d+$/;
+
+/**
+ * A weather forecast: by its role, or by the folders of the weather adapters, as many of them give the values of
+ * a forecast the role of a current value (`value.humidity`).
+ *
+ * @param id ID of a state with a weather or climate value
+ * @param role its role
+ */
+export function isForecast(id: string, role: string | undefined): boolean {
+    if (role && FORECAST_ROLE.test(role)) {
+        return true;
+    }
+    const parts = id.split('.');
+    // the folders: neither the adapter with its instance nor the name of the state
+    for (let i = 2; i < parts.length - 1; i++) {
+        if (FORECAST_FOLDER.test(parts[i])) {
+            return !CURRENT_FOLDER.test(parts[i + 1]);
+        }
+        if (PERIODS_FOLDER.test(parts[i]) && i + 1 < parts.length - 1 && NUMBERED_FOLDER.test(parts[i + 1])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Reads the modes of all categories from the instance configuration */
 export function categoryModes(config: Partial<Record<CategoryConfigKey, unknown>>): Record<CategoryKey, CategoryMode> {
     const modes = {} as Record<CategoryKey, CategoryMode>;

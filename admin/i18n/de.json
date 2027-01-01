@@ -140,5 +140,12 @@
     "W": "W",
     "A state of the device": "Ein Datenpunkt des Geräts",
     "Take over the devices of powerprint": "Geräte von powerprint übernehmen",
-    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint erkennt Geräte ohne eigenen Zähler in der Leistung des ganzen Hauses. Ihr Verbrauch ist geschätzt."
+    "powerprint recognizes devices without a meter of their own in the power of the whole house. Their energy is estimated.": "powerprint erkennt Geräte ohne eigenen Zähler in der Leistung des ganzen Hauses. Ihr Verbrauch ist geschätzt.",
+    "Exceptions for single windows and rooms": "Ausnahmen für einzelne Fenster und Räume",
+    "A window that is always open at night, for example. Empty temperature or duration: the general value. A window wins over its room.": "Zum Beispiel ein Fenster, das nachts immer offen ist. Temperatur oder Dauer leer: der allgemeine Wert. Ein Fenster hat Vorrang vor seinem Raum.",
+    "State of the window or door": "Datenpunkt des Fensters oder der Tür",
+    "or room": "oder Raum",
+    "Never report": "Nie melden",
+    "Colder than (°C)": "Kälter als (°C)",
+    "For at least (min)": "Mindestens für (min)"
 }
