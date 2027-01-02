@@ -290,9 +290,10 @@ A week, a month or a year of one datapoint next to another one (page `Comparison
 - **Reading**: `stat_day` is clustered by day, so `DayReader` seeks `(day, dp)` per day; a range with `dp = ?` would
   read the rows of all datapoints. The tab asks once for everything from the year before to the end of the period.
 - **Rise** (`riseOf`): last value minus the one of the last day with data (`gap`: after days without). A minimum
-  below half of the value before means a new start, but only if the day also ends lower: many devices report 0 for a
-  moment after a restart. If the reading starts anew on most days (`daily`, "energy today"), it counts from 0. That
-  can be before the end of the day (seen: 21:50 every evening): then the highest value counts, not the last one.
+  below half of the value before means a new start, but only if the day also ends lower. A smaller fall is none: many
+  devices lose the decimals after a restart (1234567.605, then 1234567). `delta` of `aggregate` has the same limit.
+  If the reading starts anew on most days (`daily`, "energy today"), it counts from 0. That can be before the end of the
+  day (seen: 21:50 every evening): then the highest value counts, not the last one.
 - **Kind** (`kindOf`): boolean and the categories light, windowsDoors, motion, security: `duration`. Role of a counter that falls on
   at most 10 % of the days, or by at most 10 % of what it rises: `counter`. With only the unit of a counter both must hold, and the
   role must not be `fill` or `battery` (a tank). Else `level`.
