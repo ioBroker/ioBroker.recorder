@@ -27,16 +27,17 @@ import {
     type HourProfile,
 } from './anomaly';
 import { backfillRange, backfillStatistics } from './backfill';
+import { condenseDays, DAY_STATISTICS_YEARS, dayKey, trimHours } from './days';
 import { escapeHtml, format } from './preview';
-import { hourOfWeek, ProfileBuilder, STATISTICS_DAYS, WEEK_HOURS, type HourStats, type StatHourRow } from './stats';
+import { hourOfWeek, PROFILE_WEEKS, ProfileBuilder, WEEK_HOURS, type HourStats, type StatHourRow } from './stats';
 import type { Storage } from './storage';
 import { DpClass, type AnomalyRecord, type AnomalyRule, type Baseline, type DpInfo } from './types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** The profile is computed from this many weeks */
-export const PROFILE_WEEKS = 8;
+/** Anomalies are kept this long, independently of the retention of the recording */
+const ANOMALY_DAYS = 365;
 /** Rows of the admin table at most */
 const MAX_ROWS = 200;
 
@@ -349,8 +350,8 @@ export class AnomalyDetector {
 
     /**
      * Daily: profiles and baselines anew from the last `PROFILE_WEEKS` weeks (so they forget older
-     * weeks: seasons); deletes statistics and anomalies older than `STATISTICS_DAYS`. Reads and
-     * writes in small steps with pauses. A call during a rebuild runs it once more afterwards.
+     * weeks: seasons); then condenses the hourly statistics into daily ones and deletes what is too old. Reads
+     * and writes in small steps with pauses. A call during a rebuild runs it once more afterwards.
      */
     public rebuild(): Promise<void> {
         if (this.rebuilding) {
@@ -444,17 +445,41 @@ export class AnomalyDetector {
             }
             storage.saveBaselines(baselines, now);
             this.baselines = baselines;
-            const trimmed = storage.trimStatistics(now - STATISTICS_DAYS * DAY);
-            this.host.log.debug(
-                `Profiles of ${baselines.size} datapoints computed in ${Date.now() - started} ms${
-                    trimmed ? `, ${trimmed} old statistics deleted` : ''
-                }`,
-            );
+            this.host.log.debug(`Profiles of ${baselines.size} datapoints computed in ${Date.now() - started} ms`);
         } catch (e) {
             this.host.log.error(`Cannot compute the profiles: ${(e as Error).message}`);
         }
         if (!aborted()) {
             this.loadProfiles(this.host.now(), true);
+            await this.condense(storage, now, from, aborted);
+        }
+    }
+
+    /**
+     * The hourly statistics that the profiles do not need anymore become daily ones, which are kept for years.
+     *
+     * @param storage the storage
+     * @param now now
+     * @param from start of the profiles
+     * @param aborted true if the instance stops
+     */
+    private async condense(storage: Storage, now: number, from: number, aborted: () => boolean): Promise<void> {
+        const started = Date.now();
+        const pause = (): Promise<void> => this.host.pause();
+        try {
+            const days = await condenseDays(storage, now, pause, aborted);
+            // never delete hours that are not part of the daily statistics yet
+            const hours = days === null ? null : await trimHours(storage, from, pause, aborted);
+            if (hours === null) {
+                return;
+            }
+            storage.deleteStatDays(dayKey(now) - DAY_STATISTICS_YEARS * 10_000);
+            storage.deleteAnomalies(now - ANOMALY_DAYS * DAY);
+            this.host.log.debug(
+                `Statistics of ${days} days condensed, ${hours} hourly ones deleted in ${Date.now() - started} ms`,
+            );
+        } catch (e) {
+            this.host.log.error(`Cannot compute the daily statistics: ${(e as Error).message}`);
         }
     }
 

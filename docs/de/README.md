@@ -44,9 +44,9 @@ Steckdosen, Medien, Wetter und Energie lassen sich jeweils abschalten, aufzeichn
 standardmäßig **aus**; Energie wird standardmäßig aggregiert.
 
 Der Reiter "Vorschau" in den Instanzeinstellungen zeigt schon vor dem Speichern, welche Datenpunkte
-aufgezeichnet würden, mit Begründung und geschätzter Größe. Die Schätzung enthält auch die stündliche
-Statistik für die Anomalieerkennung: Sie wird unabhängig von der Aufbewahrung ein Jahr lang behalten und
-braucht rund 0,6 MB pro Datenpunkt und Jahr.
+aufgezeichnet würden, mit Begründung und geschätzter Größe. Die Schätzung enthält auch die Statistik, die
+nicht von der Aufbewahrung abhängt: Stundenwerte für die Anomalieerkennung (8 Wochen, rund 0,1 MB pro
+Datenpunkt) und Tageswerte (10 Jahre, rund 0,02 MB pro Datenpunkt und Jahr).
 
 ## Frequenzfilter
 
@@ -448,7 +448,7 @@ laufende Simulation läuft nach einem Neustart der Instanz weiter.
 
 Für jeden aufgezeichneten Datenpunkt lernt die Instanz, was in jeder Stunde der Woche üblich ist, und
 meldet, was nicht dazu passt. Die Statistik wird immer gesammelt (auch bei abgeschalteter Erkennung,
-ein Jahr lang aufbewahrt); ein Profil wird nach einer Lernphase von 14 Tagen verwendet. Die Regeln
+8 Wochen lang aufbewahrt); ein Profil wird nach einer Lernphase von 14 Tagen verwendet. Die Regeln
 werden im Reiter "Anomalien" der Instanzeinstellungen aktiviert und eingestellt.
 
 Beim ersten Start wird die Statistik der vorhandenen Aufzeichnung (bis zu 8 Wochen) im Hintergrund
@@ -496,7 +496,7 @@ der Liste aller Nachrichten.
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 | Welche Datenpunkte       | automatisch nach ihrer Bedeutung ausgewählt (Type-Detector, Enums, Rollen), dazu Regeln und Ausnahmen pro Datenpunkt                                                                                     | nur Datenpunkte mit Einstellungen in `common.custom`, einzeln konfiguriert                     |
 | Was gespeichert wird     | gefiltert nach Rolle (Totband, Mindestabstand, Heartbeat); hochfrequente Zahlen als 5-Minuten-Werte (Minimum, Maximum, Mittelwert, letzter Wert)                                                         | pro Datenpunkt konfiguriert (Entprellen, nur Änderungen ...)                                   |
-| Wie lange                | 1, 7, 30 oder 90 Tage Rohdaten für alle Datenpunkte; Stundenstatistik für ein Jahr                                                                                                                      | pro Datenpunkt konfiguriert, auch unbegrenzt                                                   |
+| Wie lange                | 1, 7, 30 oder 90 Tage Rohdaten für alle Datenpunkte; Tageswerte für 10 Jahre                                                                                                                            | pro Datenpunkt konfiguriert, auch unbegrenzt                                                   |
 | Wer geschaltet hat       | jede Änderung mit `from` und `user`, eingeordnet als Benutzer, Skript, Adapter oder System; genutzt von Journal, Wiedergabe und Simulation                                                              | die Quelle wird nicht ausgewertet                                                              |
 | Alle Datenpunkte zu T    | eine Abfrage, beantwortet aus stündlichen Keyframes in Millisekunden (`getSnapshot`)                                                                                                                     | ein `getHistory` pro Datenpunkt                                                                |
 | Diagramme und Skripte    | `getHistory` mit denselben Optionen und derselben Aggregation (`@iobroker/aggregate`); echarts ab 6.3.0 listet alle aufgezeichneten Datenpunkte, der Objektbrowser im Admin nur die mit Eintrag in `common.custom` | Objektbrowser im Admin, echarts, Skripte                                                       |
@@ -517,6 +517,10 @@ SQLite im Datenverzeichnis der Instanz (`iobroker-data/recorder.0/`):
 
 Änderungen werden im Speicher gesammelt und alle 30 Sekunden in einer Transaktion geschrieben
 (WAL-Modus), das schont SD-Karten. Die Aufbewahrung löscht täglich um 03:30 ganze Wochendateien.
+
+Für jeden aufgezeichneten Datenpunkt behält `meta.sqlite` 10 Jahre lang eine Zeile pro Tag: Minimum, Maximum,
+Mittelwert, letzter Wert (z. B. der Stand eines Zählers), Einschaltdauer und Anzahl der Änderungen. Sie sind
+für den Vergleich mit den Vorjahren gedacht. Der Admin-Tab zeigt sie noch nicht an.
 
 Benötigt Node.js 22.22.2 oder neuer (`node:sqlite`, kein natives Modul).
 

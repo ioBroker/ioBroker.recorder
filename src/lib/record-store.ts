@@ -3,6 +3,7 @@
  * datapoints and sources are different in the files of both hosts, so everything is sent with the object ID.
  */
 import { AGG_INTERVAL, type AggregateRow } from './aggregator';
+import { dayKey, dayStart, type StatDayRow } from './days';
 import type { AnomalyDetector } from './detector';
 import type { RecordedChange, RecordedSeries, RecordedValue, RecordStore } from './redundancy';
 import type { ExportedRun, RunService } from './run-service';
@@ -34,6 +35,7 @@ type EventValue = RecordedValue & {
 type AggregateValue = RecordedValue & Pick<AggregateRow, 'min' | 'max' | 'avg' | 'last'>;
 type KeyframeValue = RecordedValue & { oid: string; val?: number; sval?: string };
 type StatValue = RecordedValue & { oid: string; bf: boolean } & Omit<StatHourRow, 'ts' | 'dp'>;
+type DayValue = RecordedValue & { oid: string } & Omit<StatDayRow, 'dp'>;
 type AnomalyValue = RecordedValue & { oid: string } & Omit<AnomalyRecord, 'id' | 'dp'>;
 
 export interface RecordStoreHost {
@@ -71,7 +73,7 @@ export class RecorderStore implements RecordStore {
         const { storage } = this;
         const aggregated = storage.aggregatedDps().map(dp => `${AGGREGATES}${dp.oid}`);
         // the datapoints are needed by the others
-        const ids = ['datapoints', 'events', ...aggregated, 'keyframes', 'statistics', 'anomalies', 'runs'];
+        const ids = ['datapoints', 'events', ...aggregated, 'keyframes', 'statistics', 'days', 'anomalies', 'runs'];
         return Promise.resolve(ids.map(id => ({ id })));
     };
 
@@ -133,6 +135,12 @@ export class RecorderStore implements RecordStore {
                     .readStatHoursFrom(start - HOUR, end - HOUR, limit)
                     .map(({ ts, dp, ...row }): StatValue => ({ ...row, ts: ts + HOUR, oid: oidOf(dp) }));
 
+            case 'days':
+                // a day belongs to the time at which it is over
+                return storage
+                    .readStatDaysFrom(dayKey(start - 1), dayKey(dayStart(dayKey(end)) - 1), limit)
+                    .map(({ dp, ...row }): DayValue => ({ ...row, ts: dayStart(row.day, 1), oid: oidOf(dp) }));
+
             case 'anomalies':
                 return storage
                     .readAnomalies(start, end + 1, 'all', -1)
@@ -188,6 +196,8 @@ export class RecorderStore implements RecordStore {
                 return this.writeKeyframes(values as KeyframeValue[]);
             case 'statistics':
                 return this.writeStatistics(values as StatValue[]);
+            case 'days':
+                return this.writeDays(values as DayValue[]);
             case 'anomalies':
                 return this.writeAnomalies(values as AnomalyValue[]);
             case 'runs':
@@ -270,6 +280,16 @@ export class RecorderStore implements RecordStore {
             storage.writeStatHours(rows, isBackfill);
         }
         this.host.onStored('statistics');
+    }
+
+    private writeDays(values: DayValue[]): void {
+        const { storage } = this;
+        storage.writeStatDays(
+            values.flatMap(({ ts: _ts, oid, ...row }): StatDayRow[] => {
+                const dp = storage.getDp(oid)?.id;
+                return dp === undefined ? [] : [{ ...row, dp }];
+            }),
+        );
     }
 
     private writeAnomalies(values: AnomalyValue[]): void {

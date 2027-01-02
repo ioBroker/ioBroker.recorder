@@ -68,8 +68,8 @@ export interface StatBaseline {
 }
 
 export const WEEK_HOURS = 168;
-/** Statistics and anomalies are kept this long, independently of the retention of the recording */
-export const STATISTICS_DAYS = 365;
+/** The profiles are computed from these last weeks, and the hourly statistics are not kept longer */
+export const PROFILE_WEEKS = 8;
 // the fields of one hour of the week in `ProfileBuilder`
 const N = 0;
 const N_VAL = 1;

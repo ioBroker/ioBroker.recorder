@@ -42,9 +42,9 @@ sockets, media, weather and energy can each be switched off, recorded or aggrega
 values. Motion and presence are **off** by default for privacy; energy is aggregated by default.
 
 The tab "Preview" in the instance settings shows which states would be recorded, with the reason
-and a size estimate, before the settings are saved. The estimate also contains the hourly statistics for the
-anomaly detection: they are kept for a year, independently of the retention, and need about 0.6 MB per
-state and year.
+and a size estimate, before the settings are saved. The estimate also contains the statistics, which do not
+depend on the retention: hourly ones for the anomaly detection (8 weeks, about 0.1 MB per state) and daily
+ones (10 years, about 0.02 MB per state and year).
 
 ## Frequency filter
 
@@ -432,7 +432,7 @@ running simulation continues after a restart of the instance.
 
 For every recorded state the instance learns what is usual in each hour of the week and reports
 what does not fit. The statistics are collected all the time (also with the detection switched off,
-kept for a year); a profile is used after a learning period of 14 days. Enable and tune the rules in
+kept for 8 weeks); a profile is used after a learning period of 14 days. Enable and tune the rules in
 the tab "Anomalies" of the instance settings.
 
 On the first start the statistics of the existing recording (up to 8 weeks) are computed in the
@@ -481,7 +481,7 @@ answer the user (names and rooms instead of IDs, filters instead of the whole ho
 |----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | Which states         | selected automatically by their meaning (type detector, enums, roles), plus rules and exceptions per state                                                                                       | only states with settings in `common.custom`, configured one by one                       |
 | What is stored       | filtered by role (dead band, minimum interval, heartbeat); high-frequency numbers as 5 minute values (min, max, mean, last)                                                                      | configured per state (debounce, changes only ...)                                         |
-| How long             | 1, 7, 30 or 90 days of raw data for all states; hourly statistics for a year                                                                                                                     | configured per state, also forever                                                        |
+| How long             | 1, 7, 30 or 90 days of raw data for all states; daily values for 10 years                                                                                                                        | configured per state, also forever                                                        |
 | Who switched         | every change with `from` and `user`, classified as user, script, adapter or system; used by journal, replay and simulation                                                                       | the source is not evaluated                                                               |
 | All states at time T | one query, answered from hourly keyframes in milliseconds (`getSnapshot`)                                                                                                                        | one `getHistory` per state                                                                |
 | Charts and scripts   | `getHistory` with the same options and aggregation (`@iobroker/aggregate`); echarts after 6.3.0 lists all recorded states, the admin object browser only states with an entry in `common.custom` | admin object browser, echarts, scripts                                                    |
@@ -502,6 +502,10 @@ SQLite in the data directory of the instance (`iobroker-data/recorder.0/`):
 
 Changes are collected in memory and written in one transaction every 30 seconds (WAL mode), which
 spares SD cards. The retention deletes whole week files daily at 03:30.
+
+For every recorded state `meta.sqlite` keeps one row per day for 10 years: minimum, maximum, mean, last value
+(e.g. the reading of a counter), time switched on and number of changes. They are meant for the comparison
+with the years before. The admin tab does not show them yet.
 
 Requires Node.js 22.22.2 or newer (`node:sqlite`, no native module).
 
@@ -527,6 +531,10 @@ database that is being written can be damaged, so `warm` should stay.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Every recorded state gets daily values (minimum, maximum, mean, last value, time switched on, number of changes), which are kept for 10 years, as the basis for the comparison of years
+* (GermanBluefox) The hourly statistics are kept for 8 weeks instead of a year, as the anomaly detection does not use older ones: the database stays much smaller
+
 ### 0.5.0 (2027-01-01)
 * (GermanBluefox) Redundant pair of js-controller: records on both hosts, and gets what is missing from the other one
 * (GermanBluefox) Weather forecasts are not recorded automatically, only the current weather; an include pattern (e.g. `*.ForecastDaily.*`) records them nevertheless

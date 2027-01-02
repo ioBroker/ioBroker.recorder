@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:f
 import { join } from 'node:path';
 
 import type { AggregateRow } from './aggregator';
+import type { StatDayRow } from './days';
 import { initEventsSchema, initMetaSchema } from './schema';
 import type { ProfileCell, StatHourRow, StoredStatHour } from './stats';
 import {
@@ -106,6 +107,7 @@ function filtersAll(filter: EventFilter | undefined): boolean {
     return filter?.dps?.length === 0 || filter?.srcs?.length === 0;
 }
 
+const STAT_DAY_COLUMNS = 'day, dp, min, max, avg, last, onSec, changes, hours';
 const PROFILE_COLUMNS = 'dp, how, n, nVal, mean, m2, pActive, avgChanges, avgUpdates, min, max';
 
 function rowToProfile(row: Row): ProfileCell {
@@ -136,6 +138,20 @@ function rowToStatHour(row: Row): StoredStatHour {
         updates: toNumber(row.updates) ?? 0,
         maxGap: toNumber(row.maxGap) ?? 0,
         bf: toNumber(row.bf) === 1,
+    };
+}
+
+function rowToStatDay(row: Row): StatDayRow {
+    return {
+        day: toNumber(row.day) ?? 0,
+        dp: toNumber(row.dp) ?? 0,
+        min: toNumber(row.min),
+        max: toNumber(row.max),
+        avg: toNumber(row.avg),
+        last: toNumber(row.last),
+        onSec: toNumber(row.onSec) ?? 0,
+        changes: toNumber(row.changes) ?? 0,
+        hours: toNumber(row.hours) ?? 0,
     };
 }
 
@@ -897,15 +913,69 @@ export class Storage {
         };
     }
 
-    /** Deletes statistics and anomalies before `cutoff`; the number of deleted rows */
-    public trimStatistics(cutoff: number): number {
+    /** The first hour with statistics at or after `from`, `null` if there is none */
+    public nextStatHour(from: number): number | null {
+        return toNumber(this.metaDb.prepare('SELECT MIN(ts) AS ts FROM stat_hour WHERE ts >= ?').get(from)?.ts);
+    }
+
+    /** The number of rows of the hourly statistics in `[from, to)` */
+    public countStatHours(from: number, to: number): number {
+        const sql = 'SELECT COUNT(*) AS n FROM stat_hour WHERE ts >= ? AND ts < ?';
+        return toNumber(this.metaDb.prepare(sql).get(from, to)?.n) ?? 0;
+    }
+
+    /** Deletes the hourly statistics before `cutoff`; the number of deleted rows */
+    public deleteStatHours(cutoff: number): number {
+        return Number(this.metaDb.prepare('DELETE FROM stat_hour WHERE ts < ?').run(cutoff).changes);
+    }
+
+    /** Stores daily statistics. A row that was computed from more hours is kept */
+    public writeStatDays(rows: StatDayRow[]): void {
         const db = this.metaDb;
-        let deleted = 0;
+        const columns = ['min', 'max', 'avg', 'last', 'onSec', 'changes', 'hours'];
+        const upsert = db.prepare(
+            `INSERT INTO stat_day (${STAT_DAY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (day, dp) DO UPDATE SET ${columns.map(name => `${name} = excluded.${name}`).join(', ')}
+            WHERE excluded.hours >= stat_day.hours`,
+        );
         transaction(db, () => {
-            deleted += Number(db.prepare('DELETE FROM stat_hour WHERE ts < ?').run(cutoff).changes);
-            deleted += Number(db.prepare('DELETE FROM anomaly WHERE ts < ?').run(cutoff).changes);
+            for (const { day, dp, min, max, avg, last, onSec, changes, hours } of rows) {
+                upsert.run(day, dp, min, max, avg, last, onSec, changes, hours);
+            }
         });
-        return deleted;
+    }
+
+    /** How many rows of the hourly statistics the daily ones of `day` were computed from */
+    public countDayHours(day: number): number {
+        return toNumber(this.metaDb.prepare('SELECT SUM(hours) AS n FROM stat_day WHERE day = ?').get(day)?.n) ?? 0;
+    }
+
+    /** The daily statistics of the days `from` to `to` (both included), in the order of time */
+    public readStatDays(from: number, to: number): StatDayRow[] {
+        return this.metaDb
+            .prepare(`SELECT ${STAT_DAY_COLUMNS} FROM stat_day WHERE day >= ? AND day <= ? ORDER BY day, dp`)
+            .all(from, to)
+            .map(rowToStatDay);
+    }
+
+    /** The oldest days from `from` to `to`: at least `limit` rows, the last day is complete */
+    public readStatDaysFrom(from: number, to: number, limit: number): StatDayRow[] {
+        const last = toNumber(
+            this.metaDb
+                .prepare('SELECT day FROM stat_day WHERE day >= ? AND day <= ? ORDER BY day LIMIT 1 OFFSET ?')
+                .get(from, to, limit - 1)?.day,
+        );
+        return this.readStatDays(from, last ?? to);
+    }
+
+    /** Deletes the daily statistics before `day`; the number of deleted rows */
+    public deleteStatDays(day: number): number {
+        return Number(this.metaDb.prepare('DELETE FROM stat_day WHERE day < ?').run(day).changes);
+    }
+
+    /** Deletes the anomalies before `cutoff`; the number of deleted rows */
+    public deleteAnomalies(cutoff: number): number {
+        return Number(this.metaDb.prepare('DELETE FROM anomaly WHERE ts < ?').run(cutoff).changes);
     }
 
     /** Stores a new anomaly; its ID */

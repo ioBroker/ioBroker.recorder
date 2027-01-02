@@ -7,6 +7,7 @@ const { join } = require('node:path');
 
 const { AGG_INTERVAL } = require('../../build/lib/aggregator');
 const { DEFAULT_ANOMALY_SETTINGS } = require('../../build/lib/anomaly');
+const { condenseDays, dayKey, dayStart } = require('../../build/lib/days');
 const { AnomalyDetector } = require('../../build/lib/detector');
 const { RecorderStore } = require('../../build/lib/record-store');
 const { claimDataDir } = require('../../build/lib/redundancy');
@@ -130,6 +131,7 @@ class Host {
                 rows: rows.map(named).sort((a, b) => a.dp.localeCompare(b.dp)),
             })),
             statistics: storage.readStatHourRange(from, to).map(named).sort(byKey),
+            days: storage.readStatDays(dayKey(from), dayKey(to)).map(({ day, ...row }) => named({ ...row, ts: day })).sort(byKey),
             anomalies: storage.readAnomalies(from, to, 'all', -1).map(({ id: _id, ...row }) => named(row)),
         };
     }
@@ -250,9 +252,15 @@ describe('redundant pair: recording', () => {
             text: 'y',
         });
 
+        await condenseDays(a.storage, a.now, () => Promise.resolve(), () => false);
+        // older than the hourly statistics
+        const yearAgo = { min: 0, max: 5, avg: 2, last: 1, onSec: 10, changes: 3, hours: 24 };
+        a.storage.writeStatDays([20251118, 20251119].map(day => ({ ...yearAgo, day, dp: power.id })));
+
         await sync(a, b);
         const all = a.dump();
         assert.deepStrictEqual(b.dump(), all);
+        assert.ok(all.days.length >= 4);
         assert.strictEqual(all.events.length, 25);
         assert.strictEqual(all.aggregates.length, 27);
         assert.strictEqual(all.keyframes.length, 9);
