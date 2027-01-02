@@ -16,11 +16,13 @@ const DEFAULT_DAYS = 30;
 const LOOK_BACK_DAYS = 366;
 /** The course of the last days tells whether a datapoint is a counter */
 const SAMPLE_DAYS = 60;
-/** A counter that is corrected now and then still is one */
+/** A counter that is corrected now and then still is one: share of the days, and of the amount */
 const MAX_FALLING = 0.1;
 
 const COUNTER_UNIT = /^([kmg]?wh|m³|m3|l|ft³|ft3|gal)$/i;
 const COUNTER_ROLE = /energy|consumption/i;
+/** What is in a tank or a battery */
+const STOCK_ROLE = /\b(fill|battery)\b/i;
 /** Numbers of these categories are steps (a dimmer, 0 closed / 1 tilted / 2 open): what counts is how long */
 const DURATION_CATEGORIES = ['light', 'windowsDoors', 'motion', 'security'];
 
@@ -87,36 +89,63 @@ function startsAnew(before: number, row: StatDayRow): boolean {
     return row.min !== null && row.min < before / 2;
 }
 
+/** Did it start anew before the end of the day, so that the last value tells nothing about the day? */
+function endsLow(row: StatDayRow): boolean {
+    return row.last !== null && row.max !== null && row.last < row.max / 2;
+}
+
 /**
  * How much a reading rose on a day.
  *
  * @param before the reading at the end of the day before
  * @param row the day
- * @param daily the reading starts anew every day ("energy today")
+ * @param daily the reading starts anew at 0 every day ("energy today"), at midnight or at any other time
  */
 export function riseOf(before: number | null, row: StatDayRow, daily: boolean): number | null {
     const { min, max, last } = row;
     if (min === null || max === null || last === null) {
         return null;
     }
+    if (daily) {
+        const from = before ?? 0;
+        if (!startsAnew(from, row) && !endsLow(row)) {
+            return last - from;
+        }
+        // The highest value is the one at the end of the day, or the one before the start anew: in the evening, or at
+        // midnight, when it still is the value of the day before
+        return last >= max * 0.95 ? last : Math.max(0, max - from) + last;
+    }
     if (before === null) {
         return last - min;
     }
     // some devices report 0 after a restart, until they have the reading again: then the last value goes on as before
-    if (startsAnew(before, row) && (daily || last < before)) {
-        return (last === max ? 0 : Math.max(0, max - before)) + last - min;
+    if (startsAnew(before, row) && last < before) {
+        // a new device can start with any reading
+        return Math.max(0, max - before) + last - min;
     }
     return last - before;
 }
 
 /** What the last days tell about a datapoint */
-function courseOf(reader: DayReader, last: number): { daily: boolean; falling: number } {
+interface Course {
+    /** The reading starts anew every day */
+    daily: boolean;
+    /** Share of the days on which it fell */
+    falling: number;
+    /** How much it fell and rose on all days together */
+    fallen: number;
+    risen: number;
+}
+
+function courseOf(reader: DayReader, last: number): Course {
     let before: number | null = null;
     let days = 0;
     // after a day with 0 nobody can see whether the reading started anew
-    let above0 = 0;
+    let visible = 0;
     let anew = 0;
     let falls = 0;
+    let fallen = 0;
+    let risen = 0;
     for (let i = SAMPLE_DAYS; i >= 0; i--) {
         const row = reader.get(addDays(last, -i));
         if (!row || row.last === null) {
@@ -124,24 +153,33 @@ function courseOf(reader: DayReader, last: number): { daily: boolean; falling: n
         }
         if (before !== null) {
             days++;
-            above0 += before > 0 ? 1 : 0;
-            if (startsAnew(before, row)) {
+            visible += before > 0 || endsLow(row) ? 1 : 0;
+            if (startsAnew(before, row) || endsLow(row)) {
                 anew++;
             } else if (row.last < before) {
                 falls++;
+                fallen += before - row.last;
+            } else {
+                risen += row.last - before;
             }
         }
         before = row.last;
     }
-    return { daily: anew > above0 / 2, falling: days ? falls / days : 0 };
+    return { daily: anew > visible / 2, falling: days ? falls / days : 0, fallen, risen };
 }
 
-function kindOf(dp: DpInfo, falling: number): DayKind {
+function kindOf(dp: DpInfo, course: Course): DayKind {
     if (dp.type === 'boolean' || DURATION_CATEGORIES.includes(dp.category || '')) {
         return 'duration';
     }
-    const counts = COUNTER_UNIT.test(dp.unit || '') || COUNTER_ROLE.test(dp.role || '');
-    return counts && falling <= MAX_FALLING ? 'counter' : 'level';
+    const seldom = course.falling <= MAX_FALLING;
+    const little = course.fallen <= course.risen * MAX_FALLING;
+    if (COUNTER_ROLE.test(dp.role || '')) {
+        return seldom || little ? 'counter' : 'level';
+    }
+    // the unit alone can also be the one of a tank: it falls seldom if seldom something is taken out
+    const counts = COUNTER_UNIT.test(dp.unit || '') && !STOCK_ROLE.test(dp.role || '');
+    return counts && seldom && little ? 'counter' : 'level';
 }
 
 /**
@@ -165,7 +203,7 @@ export function readDailyValues(
     const start = Math.max(parseDay(request.start, 'start') ?? addDays(end, 1 - DEFAULT_DAYS), first);
 
     const reader = new DayReader(storage, dp.id);
-    const { daily, falling } = courseOf(reader, dp.active ? yesterday : Math.min(dayKey(dp.lastSeen), yesterday));
+    const course = courseOf(reader, dp.active ? yesterday : Math.min(dayKey(dp.lastSeen), yesterday));
 
     // the last reading before the period
     let before: number | null = null;
@@ -185,24 +223,24 @@ export function readDailyValues(
         if (!row) {
             continue;
         }
+        // rounded: a day can have 23 or 25 hours
+        const gap = before === null ? 1 : Math.round((dayStart(day) - dayStart(beforeDay)) / 86_400_000);
+        // after days without data, a reading that starts anew every day only tells about this day
+        const alone = course.daily && gap > 1;
         const value: DayValue = {
             day: dayText(day),
             min: row.min,
             max: row.max,
             avg: row.avg,
             last: row.last,
-            use: riseOf(before, row, daily),
+            use: riseOf(alone ? null : before, row, course.daily),
             on: Math.round(row.onSec),
             changes: row.changes,
             hours: row.hours,
         };
         if (row.last !== null) {
-            if (before !== null) {
-                // rounded: a day can have 23 or 25 hours
-                const gap = Math.round((dayStart(day) - dayStart(beforeDay)) / 86_400_000);
-                if (gap > 1) {
-                    value.gap = gap;
-                }
+            if (gap > 1 && !alone) {
+                value.gap = gap;
             }
             before = row.last;
             beforeDay = day;
@@ -217,7 +255,7 @@ export function readDailyValues(
         category: dp.category,
         unit: dp.unit,
         type: storageTypeName(dp.type),
-        kind: kindOf(dp, falling),
+        kind: kindOf(dp, course),
         first: dayText(first),
         last: dayText(yesterday),
         days,

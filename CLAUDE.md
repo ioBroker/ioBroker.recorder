@@ -290,10 +290,12 @@ A week, a month or a year of one datapoint next to another one (page `Comparison
 - **Reading**: `stat_day` is clustered by day, so `DayReader` seeks `(day, dp)` per day; a range with `dp = ?` would
   read the rows of all datapoints. The tab asks once for everything from the year before to the end of the period.
 - **Rise** (`riseOf`): last value minus the one of the last day with data (`gap`: after days without). A minimum
-  below half of the value before means a new start, but only if the day also ends lower, or if the reading starts anew on
-  most days ("energy today"): many devices report 0 for a moment after a restart.
-- **Kind** (`kindOf`): boolean and the categories light, windowsDoors, motion, security: `duration`. Unit or role of a
-  counter and at most 10 % falling days: `counter` (the charge of a battery is none). Else `level`.
+  below half of the value before means a new start, but only if the day also ends lower: many devices report 0 for a
+  moment after a restart. If the reading starts anew on most days (`daily`, "energy today"), it counts from 0. That
+  can be before the end of the day (seen: 21:50 every evening): then the highest value counts, not the last one.
+- **Kind** (`kindOf`): boolean and the categories light, windowsDoors, motion, security: `duration`. Role of a counter that falls on
+  at most 10 % of the days, or by at most 10 % of what it rises: `counter`. With only the unit of a counter both must hold, and the
+  role must not be `fill` or `battery` (a tank). Else `level`.
 - **Difference** only from pairs of days that both periods have (`Comparison.both`); a rise over several days has no
   partner. In the year view, a month of which one year has only a part counts only the common days (`partial`).
 
