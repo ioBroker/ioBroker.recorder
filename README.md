@@ -589,6 +589,9 @@ database that is being written can be damaged, so `warm` should stay.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) `aggregate` with `fn: "delta"` does not take every small fall of a counter as a new start anymore: a device that lost the decimals after a restart (1234567.605 → 1234567) added its whole reading
+
 ### 0.6.0 (2027-01-02)
 * (GermanBluefox) Added the page "Comparison" to the admin tab: a week, a month or a year of a state next to the one a year before or directly before, as consumption, time switched on or mean
 * (GermanBluefox) Added the page "Data" to the admin tab: the stored values of every state, as in the data browser of `history`, `sql` and `influxdb`, with export as CSV or JSON
