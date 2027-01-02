@@ -88,6 +88,33 @@ returns `from` and `user`, `comment: true` (as with `history`) returns `c`: the 
 value (javascript writes it into `state.c`, e.g. `script.js.common.Light`).
 `enableHistory` / `disableHistory` set "always record" / "never record" for a state.
 
+### Data browser
+
+The page **Data** of the admin tab **Recorder** shows the stored values themselves, like the data browser of
+`history`, `sql` and `influxdb`: all datapoints with data on the left, also the ones that are not recorded anymore, and
+on the right the values of the chosen one with time, confirmation and who made the change. It sorts, pages, filters by
+time, and exports the whole period as CSV or JSON. A high-frequency datapoint has 5 minute intervals instead (mean,
+minimum, maximum, last value). Values cannot be changed or deleted: the recorder keeps what happened.
+
+Scripts get the same with the messages of `history`, `sql` and `influxdb`:
+
+```js
+sendTo('recorder.0', 'getDatapoints', {}, ({ result }) => {
+    // [{ id, type: 'Number' | 'String' | 'Boolean', name, room, func, category, role, unit, active, values, daily }]
+    // values: getRawEntries has something, daily: getDailyValues has something
+});
+sendTo('recorder.0', 'getRawEntries', {
+    id: 'hm-rpc.0.ABC.1.LEVEL',
+    start: '2026-12-24T00:00',   // optional, included, as well as end
+    limit: 100,                  // default 100, at most 5000
+    offset: 0,
+    sort: 'desc',                // newest first (default), or 'asc'
+    noTotal: false,              // true: do not count the entries, for reading page by page
+}, ({ result, total }) => {
+    // [{ ts, val, text, ack, from, user, c, src }], of 5 minute intervals [{ ts, val, min, max, last }]
+});
+```
+
 ## Walk into the past
 
 The admin tab **Recorder** (time machine) shows the state of every room at any moment of the recorded period:
@@ -347,6 +374,8 @@ log(a.events);
 | "When did the washing machine run, and what did it cost?"                  | `getRuns` ([Runs](#runs-when-did-what-run-and-what-did-it-cost))            |
 | a timeline, an overview of the activity                                    | `getTimeline`                                                               |
 | the course of one value for a chart, aggregated values                     | `getHistory`                                                                |
+| "Did we need more energy than last year?", days of the past years          | `getDailyValues` ([Comparison](#comparison-more-or-less-than-before))       |
+| the stored values one by one, an export                                    | `getRawEntries` ([Data browser](#data-browser))                             |
 | play the past **into states** (a vis without a script of its own)          | `replay.time` / `replay.speed` / `replay.active` with the mirror states     |
 
 ## Runs: when did what run, and what did it cost?
@@ -399,6 +428,35 @@ measurement, `cost: null` a run without a known price. A run belongs to the peri
 restricts only `runs`; the sums count all of them. A device in two rooms counts in both groups, but once in `total`.
 `estimated: true` marks a run from powerprint.
 `getRunDevices` lists the devices, `rebuildRuns` computes the recorded period anew.
+
+## Comparison: more or less than before?
+
+The page **Comparison** of the admin tab **Recorder** puts a week, a month or a year of one datapoint next to the one a
+year before, or to the week or month directly before: as a chart, as key figures and as a table. It reads the
+[daily values](#storage), which are kept for 10 years.
+
+- A **counter** (energy, water, gas) shows the consumption: how much the reading rose each day. A counter that
+  starts anew, every day or because the device was replaced, is taken into account.
+- **Lights, windows, motion** and everything that is on or off shows the time it was on or open.
+- **All other numbers** (temperature, humidity, power) show the daily mean with the lowest and the highest value.
+
+What a datapoint is, is recognized from its unit, its role and its course; the buttons above the chart choose
+something else. The difference only counts the days that both periods have, so a running month is not compared with a whole
+one. A day counts when it is over. A week is compared with the one 52 weeks before, so Mondays stand next to Mondays.
+
+There is data from the first recording on. Until a year has passed, the comparison is with the week or month before.
+
+```js
+const { days, unit, kind } = await sendToAsync('recorder.0', 'getDailyValues', {
+    id: 'shelly.0.em.total',
+    start: '2026-12-01',       // default: 30 days
+    end: '2026-12-31',         // default and at most: yesterday
+});
+// days: [{ day: '2026-12-01', min, max, avg, last, use, on, changes, hours }], days without data are missing
+// use:  rise of the reading, on: seconds in the active state, hours: recorded hours (24 for a complete day)
+// gap:  only after days without data: use covers this number of days
+// kind: 'counter', 'duration' or 'level'
+```
 
 ## Presence simulation
 
@@ -487,7 +545,7 @@ answer the user (names and rooms instead of IDs, filters instead of the whole ho
 | Charts and scripts   | `getHistory` with the same options and aggregation (`@iobroker/aggregate`); echarts after 6.3.0 lists all recorded states, the admin object browser only states with an entry in `common.custom` | admin object browser, echarts, scripts                                                    |
 | Writing              | read only: no `storeState`, no changing or deleting of values; `q` is not stored                                                                                                                 | `storeState`, changing and deleting values (depending on the adapter)                     |
 | Database             | SQLite files in the data directory of the instance, one per week; no server                                                                                                                      | `history`: JSON files; `sql`: a database server or SQLite; `influxdb`: an InfluxDB server |
-| On top               | time machine, runs with costs, presence simulation, anomaly detection                                                                                                                            | -                                                                                         |
+| On top               | time machine, runs with costs, comparison of years, presence simulation, anomaly detection                                                                                                       | -                                                                                         |
 
 The recorder runs alongside them. Long-term archives in raw resolution remain the job of
 `influxdb` and `sql`.
@@ -504,8 +562,8 @@ Changes are collected in memory and written in one transaction every 30 seconds 
 spares SD cards. The retention deletes whole week files daily at 03:30.
 
 For every recorded state `meta.sqlite` keeps one row per day for 10 years: minimum, maximum, mean, last value
-(e.g. the reading of a counter), time switched on and number of changes. They are meant for the comparison
-with the years before. The admin tab does not show them yet.
+(e.g. the reading of a counter), time switched on and number of changes. The page
+[Comparison](#comparison-more-or-less-than-before) shows them.
 
 Requires Node.js 22.22.2 or newer (`node:sqlite`, no native module).
 
@@ -532,6 +590,8 @@ database that is being written can be damaged, so `warm` should stay.
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (GermanBluefox) Added the page "Comparison" to the admin tab: a week, a month or a year of a state next to the one a year before or directly before, as consumption, time switched on or mean
+* (GermanBluefox) Added the page "Data" to the admin tab: the stored values of every state, as in the data browser of `history`, `sql` and `influxdb`, with export as CSV or JSON
 * (GermanBluefox) Every recorded state gets daily values (minimum, maximum, mean, last value, time switched on, number of changes), which are kept for 10 years, as the basis for the comparison of years
 * (GermanBluefox) The hourly statistics are kept for 8 weeks instead of a year, as the anomaly detection does not use older ones: the database stays much smaller
 

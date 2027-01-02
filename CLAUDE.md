@@ -64,6 +64,10 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/simulation.ts` | presence simulation, pure: `isSimulatable`, `collectActions`, noon-to-noon days, `pickSourceDay`, `planDay`, `sunsetOf` |
 | `src/lib/stats.ts` | `HourStats` (statistics of the running hour per dp), `ProfileBuilder` (profiles and baselines row by row, Welford), `hourOfWeek` (local, Monday 0) |
 | `src/lib/days.ts` | daily statistics for years: `condenseDays` (hours of a day into `stat_day`), `trimHours`, `dayKey` (20270102) |
+| `src/lib/data-types.ts` | request and answer types of `getDatapoints`, `getRawEntries` and `getDailyValues`, also imported by the tab |
+| `src/lib/raw.ts` | data browser: `listDatapoints`, `readRawEntries` (pages over week files and unwritten data) |
+| `src/lib/day-query.ts` | `readDailyValues`: days of one datapoint, rise of a counter (`riseOf`), kind of the values |
+| `src/lib/compare.ts` | comparison of periods, pure, no modules of Node.js: runs in the tab, tested against `build/` |
 | `src/lib/backfill.ts` | statistics of the past from the recording: `backfillRange`, `backfillStatistics` |
 | `src/lib/anomaly.ts` | anomaly rules, pure: `poolProfile`, `unusualValue`, `rareActivity`, `silentLimit`, `longLimit`, `isRacing`, `AnomalyTracker` (quiet time, ack) |
 | `src/lib/detector.ts` | `AnomalyDetector` behind `DetectorHost`: hourly rows, `prepare` (backfill), daily rebuild, minute check, texts en/de, `renderInfo` |
@@ -75,7 +79,7 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/run-store.ts` | `RunStore`: `runs.sqlite` (devices with their tracker state, runs) |
 | `src/lib/run-service.ts` | `RunService` behind `RunHost`: replay of the recording, live values, gaps, prices |
 | `src/lib/run-query.ts` | `queryRuns`: filters, groups and sums |
-| `src-tab/` | admin tab "Recorder" (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal`; `Runs` |
+| `src-tab/` | admin tab "Recorder" (React 19, MUI, gui-components, vite): `TimeMachine`, `Timeline`, `RoomTiles`, `Journal`; `Runs`; `Comparison`, `CompareChart`; `DataBrowser`, `ExportDialog` |
 | `tasks.ts` | build of the tab into `admin/` |
 | `src/lib/redundancy.ts` | redundant pair: types of `adapter.redundancy`, `getPair`, `claimDataDir` |
 | `src/lib/record-store.ts` | redundant pair: `RecorderStore`, reads and writes the recording for the other host |
@@ -178,6 +182,9 @@ loop every 200 detections. **The detector caches results per instance: always us
 | `getSnapshot` | `{ ts?, room?, category?, ids? }` | `{ ts, keyframe, states: [{ id, name, room, category, val, text, lc, from, user, c, src }], ms }` |
 | `getEvents` | `{ start?, end?, room?, category?, ids?, src?, limit?, newest? }` | `{ events: [{ ts, id, name, room, val, text, ack, from, user, c, src }], more, ms }` |
 | `getTimeline` | `{ start?, end?, buckets?, room?, category?, ids?, src? }` | `{ start, end, step, counts, first, ms }` |
+| `getDatapoints` | - | `{ success, result: [{ id, type, name, room, func, category, role, unit, active, values, daily }] }` |
+| `getRawEntries` | `{ id, start?, end?, limit?, offset?, sort?, noTotal? }` as for history/sql/influxdb | `{ id, name, type, unit, total, intervals, limit, offset, sort, result: [{ ts, val, text, ack, from, user, c, src }] }` |
+| `getDailyValues` | `{ id, start?, end? }` (days) | `{ id, name, room, category, unit, type, kind, first, last, days: [{ day, min, max, avg, last, use, gap, on, changes, hours }], ms }` |
 | `getRuns` | `{ start?, end?, room?, func?, category?, device?, groupBy?, limit? }` | `{ start, end, runs, groups?, total, more, currency, ms }` |
 | `getRunDevices` | - | `{ devices: [{ device, name, room, func, category, kind, measured, active, running }], first, busy, price, currency }` |
 | `rebuildRuns` | - | `{ result: 'started' }`, computes the recorded period anew in the background |
@@ -273,6 +280,30 @@ tab (`Runs.tsx`), answered by `getRuns`.
 - `runs.sqlite` is a file of its own: `meta.sqlite` keeps its schema and older versions can still open it. The retention
   does not touch it.
 
+### Comparison
+
+A week, a month or a year of one datapoint next to another one (page `Comparison.tsx`), from `stat_day`.
+
+- **Days** are texts of the local calendar of the host ("2026-12-25"), in the answers and in `compare.ts`: the time zone of
+  the browser does not matter. Only days that are over. A day that is not condensed yet (until 03:30, after an update) is
+  computed from `stat_hour` with the same `DayBuilder`.
+- **Reading**: `stat_day` is clustered by day, so `DayReader` seeks `(day, dp)` per day; a range with `dp = ?` would
+  read the rows of all datapoints. The tab asks once for everything from the year before to the end of the period.
+- **Rise** (`riseOf`): last value minus the one of the last day with data (`gap`: after days without). A minimum
+  below half of the value before means a new start, but only if the day also ends lower, or if the reading starts anew on
+  most days ("energy today"): many devices report 0 for a moment after a restart.
+- **Kind** (`kindOf`): boolean and the categories light, windowsDoors, motion, security: `duration`. Unit or role of a
+  counter and at most 10 % falling days: `counter` (the charge of a battery is none). Else `level`.
+- **Difference** only from pairs of days that both periods have (`Comparison.both`); a rise over several days has no
+  partner. In the year view, a month of which one year has only a part counts only the common days (`partial`).
+
+### Data browser
+
+Page `DataBrowser.tsx`, messages as in history, sql and influxdb, but read only. `readRawEntries` counts per week file and
+reads only the files of the page. Unwritten data (buffer, running interval) is merged into its week. Entries with the
+same time keep their order (`ts`, kind, `rowid`): `ExportDialog` reads on at the time of the last entry with the
+number of entries it already has of this time as `offset`, so a long export needs no large offsets.
+
 ### Presence simulation
 
 - **Switchable** (`isSimulatable`, checked again before every switching): `common.write !== false`;
@@ -314,7 +345,7 @@ tab (`Runs.tsx`), answered by `getRuns`.
   `onStateChange`, also unchanged values) and the longest gap between updates. Closed at every full
   hour into `stat_hour` (kept `PROFILE_WEEKS` = 8 weeks, whole days). A restart loses the running hour.
 - **Daily statistics** (`stat_day`, schema v7, `days.ts`): one row per dp and local day (`day` = 20270102, one year
-  before is 10000 less), kept `DAY_STATISTICS_YEARS` = 10 years, for the comparison of years (not shown anywhere yet).
+  before is 10000 less), kept `DAY_STATISTICS_YEARS` = 10 years, for the page "Comparison".
   `condense` runs after every rebuild: `condenseDays` computes each day that is over and has more rows in
   `stat_hour` than `SUM(hours)` in `stat_day` (so hours that came later from the backfill or the other host count), and
   only then `trimHours` deletes. A row from more hours is never replaced by one from fewer. Measured: 1500 dps,

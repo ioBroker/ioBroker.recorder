@@ -64,6 +64,24 @@ export function toTimestamp(value: unknown): number | undefined {
     return Number.isFinite(ts) ? ts : undefined;
 }
 
+/**
+ * An optional time of a request. One that cannot be read is an error: the answer would be about another period without
+ * a hint.
+ *
+ * @param value the value of the request
+ * @param name its name, for the error
+ */
+export function optionalTime(value: unknown, name: string): number | undefined {
+    if (value === undefined || value === null || value === '') {
+        return undefined;
+    }
+    const ts = toTimestamp(value);
+    if (ts === undefined) {
+        throw new Error(`${name} is not a valid time: ${JSON.stringify(value)}`);
+    }
+    return ts;
+}
+
 function toInt(value: unknown): number {
     return typeof value === 'number' ? Math.trunc(value) : parseInt(String(value), 10);
 }

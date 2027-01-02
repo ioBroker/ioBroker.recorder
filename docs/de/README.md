@@ -93,6 +93,33 @@ Wert geändert hat (javascript schreibt es in `state.c`, z. B. `script.js.common
 `enableHistory` / `disableHistory` setzen "immer aufzeichnen" / "nie aufzeichnen" für einen
 Datenpunkt.
 
+### Datenbrowser
+
+Die Seite **Daten** im Admin-Reiter **Recorder** zeigt die gespeicherten Werte selbst, wie der Datenbrowser von
+`history`, `sql` und `influxdb`: links alle Datenpunkte mit Daten, auch die nicht mehr aufgezeichneten, rechts die Werte
+des gewählten mit Zeit, Bestätigung und wer es war. Die Seite sortiert, blättert, filtert nach Zeit und exportiert den
+ganzen Zeitraum als CSV oder JSON. Ein hochfrequenter Datenpunkt hat stattdessen 5-Minuten-Intervalle (Mittelwert,
+Minimum, Maximum, letzter Wert). Ändern oder Löschen ist nicht möglich: Der Recorder behält, was passiert ist.
+
+Skripte bekommen dasselbe mit den Nachrichten von `history`, `sql` und `influxdb`:
+
+```js
+sendTo('recorder.0', 'getDatapoints', {}, ({ result }) => {
+    // [{ id, type: 'Number' | 'String' | 'Boolean', name, room, func, category, role, unit, active, values, daily }]
+    // values: getRawEntries hat etwas, daily: getDailyValues hat etwas
+});
+sendTo('recorder.0', 'getRawEntries', {
+    id: 'hm-rpc.0.ABC.1.LEVEL',
+    start: '2026-12-24T00:00',   // optional, eingeschlossen, ebenso wie end
+    limit: 100,                  // Standard 100, höchstens 5000
+    offset: 0,
+    sort: 'desc',                // neueste zuerst (Standard), oder 'asc'
+    noTotal: false,              // true: Einträge nicht zählen, zum seitenweisen Lesen
+}, ({ result, total }) => {
+    // [{ ts, val, text, ack, from, user, c, src }], bei 5-Minuten-Intervallen [{ ts, val, min, max, last }]
+});
+```
+
 ## Zeitreise
 
 Der Admin-Reiter **Recorder** (Zeitmaschine) zeigt den Zustand jedes Raums zu jedem Zeitpunkt des
@@ -357,6 +384,8 @@ log(a.events);
 | "Wann lief die Waschmaschine, und was hat es gekostet?"                       | `getRuns` ([Abläufe](#abläufe-was-lief-wann-und-was-hat-es-gekostet))          |
 | ein Zeitstrahl, eine Übersicht über die Aktivität                             | `getTimeline`                                                                  |
 | der Verlauf eines Werts für ein Diagramm, aggregierte Werte                   | `getHistory`                                                                   |
+| "Brauchen wir mehr Energie als letztes Jahr?", Tage der letzten Jahre         | `getDailyValues` ([Vergleich](#vergleich-mehr-oder-weniger-als-vorher))        |
+| die gespeicherten Werte einzeln, ein Export                                   | `getRawEntries` ([Datenbrowser](#datenbrowser))                                |
 | die Vergangenheit **in Datenpunkte** abspielen (eine vis ohne eigenes Skript) | `replay.time` / `replay.speed` / `replay.active` mit den Spiegel-Datenpunkten  |
 
 ## Abläufe: Was lief wann, und was hat es gekostet?
@@ -412,6 +441,37 @@ Dauern sind in ms, Energien in kWh. `end: null` ist ein Gerät, das noch läuft,
 begrenzt nur `runs`; die Summen zählen alle. Ein Gerät in zwei Räumen zählt in beiden Gruppen, in `total` aber einmal.
 `estimated: true` markiert einen Ablauf von powerprint.
 `getRunDevices` listet die Geräte, `rebuildRuns` berechnet den aufgezeichneten Zeitraum neu.
+
+## Vergleich: Mehr oder weniger als vorher?
+
+Die Seite **Vergleich** im Admin-Reiter **Recorder** stellt eine Woche, einen Monat oder ein Jahr eines Datenpunkts neben
+den Zeitraum ein Jahr zuvor, oder neben die Vorwoche oder den Vormonat: als Diagramm, als Kennzahlen und als Tabelle.
+Sie liest die [Tageswerte](#speicherung), die 10 Jahre erhalten bleiben.
+
+- Ein **Zähler** (Strom, Wasser, Gas) zeigt den Verbrauch: um wie viel der Stand an jedem Tag gestiegen ist. Ein Zähler,
+  der neu beginnt, jeden Tag oder weil das Gerät getauscht wurde, wird berücksichtigt.
+- **Lichter, Fenster, Bewegung** und alles, was an oder aus ist, zeigt, wie lange es an oder offen war.
+- **Alle anderen Zahlen** (Temperatur, Feuchte, Leistung) zeigen den Tagesmittelwert mit dem niedrigsten und dem höchsten
+  Wert.
+
+Was ein Datenpunkt ist, wird an Einheit, Rolle und Verlauf erkannt; mit den Knöpfen über dem Diagramm wählt man etwas
+anderes. Der Unterschied zählt nur die Tage, die beide Zeiträume haben, ein laufender Monat wird also nicht mit einem
+ganzen verglichen. Ein Tag zählt, wenn er vorbei ist. Eine Woche wird mit der Woche 52 Wochen zuvor verglichen, so steht
+Montag neben Montag.
+
+Daten gibt es ab der ersten Aufzeichnung. Bis ein Jahr vergangen ist, wird mit der Vorwoche oder dem Vormonat verglichen.
+
+```js
+const { days, unit, kind } = await sendToAsync('recorder.0', 'getDailyValues', {
+    id: 'shelly.0.em.total',
+    start: '2026-12-01',       // Standard: 30 Tage
+    end: '2026-12-31',         // Standard und höchstens: gestern
+});
+// days: [{ day: '2026-12-01', min, max, avg, last, use, on, changes, hours }], Tage ohne Daten fehlen
+// use:  Anstieg des Zählerstands, on: Sekunden im aktiven Zustand, hours: aufgezeichnete Stunden (24: ganzer Tag)
+// gap:  nur nach Tagen ohne Daten: use gilt für so viele Tage
+// kind: 'counter', 'duration' oder 'level'
+```
 
 ## Anwesenheitssimulation
 
@@ -502,7 +562,7 @@ der Liste aller Nachrichten.
 | Diagramme und Skripte    | `getHistory` mit denselben Optionen und derselben Aggregation (`@iobroker/aggregate`); echarts ab 6.3.0 listet alle aufgezeichneten Datenpunkte, der Objektbrowser im Admin nur die mit Eintrag in `common.custom` | Objektbrowser im Admin, echarts, Skripte                                                       |
 | Schreiben                | nur lesen: kein `storeState`, kein Ändern oder Löschen von Werten; `q` wird nicht gespeichert                                                                                                            | `storeState`, Ändern und Löschen von Werten (je nach Adapter)                                  |
 | Datenbank                | SQLite-Dateien im Datenverzeichnis der Instanz, eine pro Woche; kein Server                                                                                                                              | `history`: JSON-Dateien; `sql`: ein Datenbankserver oder SQLite; `influxdb`: ein InfluxDB-Server |
-| Darüber hinaus           | Zeitreise, Abläufe mit Kosten, Anwesenheitssimulation, Anomalieerkennung                                                                                                                                 | -                                                                                                |
+| Darüber hinaus           | Zeitreise, Abläufe mit Kosten, Jahresvergleich, Anwesenheitssimulation, Anomalieerkennung                                                                                                                | -                                                                                                |
 
 Der Recorder läuft neben ihnen. Langzeitarchive in voller Auflösung bleiben Aufgabe von `influxdb`
 und `sql`.
@@ -519,8 +579,8 @@ SQLite im Datenverzeichnis der Instanz (`iobroker-data/recorder.0/`):
 (WAL-Modus), das schont SD-Karten. Die Aufbewahrung löscht täglich um 03:30 ganze Wochendateien.
 
 Für jeden aufgezeichneten Datenpunkt behält `meta.sqlite` 10 Jahre lang eine Zeile pro Tag: Minimum, Maximum,
-Mittelwert, letzter Wert (z. B. der Stand eines Zählers), Einschaltdauer und Anzahl der Änderungen. Sie sind
-für den Vergleich mit den Vorjahren gedacht. Der Admin-Tab zeigt sie noch nicht an.
+Mittelwert, letzter Wert (z. B. der Stand eines Zählers), Einschaltdauer und Anzahl der Änderungen. Die Seite
+[Vergleich](#vergleich-mehr-oder-weniger-als-vorher) zeigt sie.
 
 Benötigt Node.js 22.22.2 oder neuer (`node:sqlite`, kein natives Modul).
 

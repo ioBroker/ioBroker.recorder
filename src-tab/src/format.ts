@@ -100,6 +100,56 @@ export function formatDay(ts: number): string {
     ).format(ts);
 }
 
+/** Noon of "2026-12-25" in local time, for the formatters */
+function noonOf(day: string): number {
+    const [year, month, date] = day.split('-').map(Number);
+    return new Date(year, month - 1, date, 12).getTime();
+}
+
+/** "2026-12-25" as "25.12.2026", or with the day of the week "Fr., 25.12.2026" */
+export function formatCalendarDay(day: string, weekday = false): string {
+    return weekday
+        ? formatDate(noonOf(day))
+        : cached(
+              'calendar-day',
+              lang => new Intl.DateTimeFormat(lang, { day: '2-digit', month: '2-digit', year: 'numeric' }),
+          ).format(noonOf(day));
+}
+
+/** The day of the week of "2026-12-25": "Fr" */
+export function formatWeekday(day: string): string {
+    return cached('weekday', lang => new Intl.DateTimeFormat(lang, { weekday: 'short' })).format(noonOf(day));
+}
+
+/** The month of "2026-12-25": "Dezember 2026", "Dezember" or "Dez" */
+export function formatMonth(day: string, style: 'full' | 'name' | 'short'): string {
+    return cached(
+        `month-${style}`,
+        lang =>
+            new Intl.DateTimeFormat(lang, {
+                month: style === 'short' ? 'short' : 'long',
+                year: style === 'full' ? 'numeric' : undefined,
+            }),
+    ).format(noonOf(day));
+}
+
+/** "25.12.2026, 07:12:45,123" */
+export function formatTimestamp(ts: number): string {
+    return cached(
+        'timestamp',
+        lang =>
+            new Intl.DateTimeFormat(lang, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                fractionalSecondDigits: 3,
+            }),
+    ).format(ts);
+}
+
 /** "16.11. 07:12" */
 export function formatShort(ts: number): string {
     return `${cached('short', lang => new Intl.DateTimeFormat(lang, { day: '2-digit', month: '2-digit' })).format(ts)} ${formatTime(ts)}`;
@@ -148,11 +198,38 @@ export function formatValue(entry: Valued): string {
     return text.length > 40 ? `${text.slice(0, 39)}…` : text;
 }
 
-function formatNumber(value: number, digits: number, minDigits = 0): string {
+export function formatNumber(value: number, digits: number, minDigits = 0): string {
     return cached(
         `number-${minDigits}-${digits}`,
         lang => new Intl.NumberFormat(lang, { maximumFractionDigits: digits, minimumFractionDigits: minDigits }),
     ).format(value);
+}
+
+/** A difference with its sign: "+2.5", "-3" */
+export function formatSigned(value: number, digits: number): string {
+    return cached(
+        `signed-${digits}`,
+        lang =>
+            new Intl.NumberFormat(lang, {
+                maximumFractionDigits: digits,
+                minimumFractionDigits: digits,
+                signDisplay: 'exceptZero',
+            }),
+    ).format(value);
+}
+
+/** 0.123 as "+12 %" */
+export function formatSignedPercent(share: number): string {
+    const digits = Math.abs(share) < 0.1 ? 1 : 0;
+    return cached(
+        `percent-${digits}`,
+        lang =>
+            new Intl.NumberFormat(lang, {
+                style: 'percent',
+                maximumFractionDigits: digits,
+                signDisplay: 'exceptZero',
+            }),
+    ).format(share);
 }
 
 /** "45 s", "12 min", "1 h 25 min", "3 d 4 h" */

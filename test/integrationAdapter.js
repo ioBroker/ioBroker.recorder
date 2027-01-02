@@ -168,6 +168,33 @@ tests.integration(path.join(__dirname, '..'), {
                 const enabled = await sendTo('getEnabledDPs', null);
                 assert.strictEqual(enabled[TEST_ID]?.enabled, true);
 
+                // the data browser and the days of the comparison
+                const datapoints = await sendTo('getDatapoints', null);
+                assert.strictEqual(datapoints.success, true, JSON.stringify(datapoints));
+                const listed = datapoints.result.find(dp => dp.id === TEST_ID);
+                assert.strictEqual(listed?.type, 'Number');
+                assert.strictEqual(listed.active, true);
+                assert.strictEqual(listed.values, true);
+                const raw = await sendTo('getRawEntries', { id: TEST_ID, start: startedAt, limit: 2 });
+                assert.ok(!raw.error, raw.error);
+                assert.strictEqual(raw.total, 3, JSON.stringify(raw));
+                assert.deepStrictEqual(
+                    raw.result.map(e => e.val),
+                    [3, 2],
+                    'the newest entries come first',
+                );
+                const rest = await sendTo('getRawEntries', { id: TEST_ID, start: startedAt, limit: 2, offset: 2 });
+                assert.deepStrictEqual(
+                    rest.result.map(e => e.val),
+                    [1],
+                );
+                assert.ok((await sendTo('getRawEntries', { id: 'not.recorded' })).error, 'an unknown state is an error');
+                const daily = await sendTo('getDailyValues', { id: TEMP_ID });
+                assert.ok(!daily.error, daily.error);
+                assert.strictEqual(daily.kind, 'level', JSON.stringify(daily));
+                assert.ok(Array.isArray(daily.days));
+                assert.ok((await sendTo('getDailyValues', { id: TEMP_ID, start: 'x' })).error, 'a wrong day is an error');
+
                 // walk into the past
                 const now = await sendTo('getSnapshot', {});
                 assert.ok(!now.error, now.error);

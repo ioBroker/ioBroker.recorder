@@ -12,6 +12,8 @@ import {
 } from '@iobroker/gui-components';
 
 import { RecorderApi } from './api';
+import { Comparison } from './components/Comparison';
+import { DataBrowser } from './components/DataBrowser';
 import { Runs } from './components/Runs';
 import { TimeMachine } from './components/TimeMachine';
 
@@ -27,7 +29,14 @@ import ruLang from './i18n/ru.json';
 import ukLang from './i18n/uk.json';
 import zhCnLang from './i18n/zh-cn.json';
 
-type Page = 'time' | 'runs';
+const PAGES = ['time', 'runs', 'compare', 'data'] as const;
+type Page = (typeof PAGES)[number];
+const PAGE_LABELS: Record<Page, string> = {
+    time: 'Time machine',
+    runs: 'Runs',
+    compare: 'Comparison',
+    data: 'Data',
+};
 
 interface AppState extends GenericAppState {
     ready: boolean;
@@ -38,7 +47,7 @@ interface AppState extends GenericAppState {
 
 const PAGE_KEY = 'recorder.page';
 
-/** The admin tab "Recorder" (time machine and runs): `GenericApp` supplies socket, theme, language and instance */
+/** The admin tab "Recorder" (time machine, runs, comparison and data browser): `GenericApp` supplies socket, theme, language and instance */
 export default class App extends GenericApp<GenericAppProps, AppState> {
     private api: RecorderApi | null = null;
 
@@ -64,7 +73,8 @@ export default class App extends GenericApp<GenericAppProps, AppState> {
             // the tab reads everything through sendTo: no need to load all objects
             doNotLoadAllObjects: true,
         });
-        const page: Page = window.localStorage.getItem(PAGE_KEY) === 'runs' ? 'runs' : 'time';
+        const stored = window.localStorage.getItem(PAGE_KEY);
+        const page: Page = PAGES.find(name => name === stored) ?? 'time';
         this.state = { ...this.state, ready: false, page, opened: [page] };
     }
 
@@ -90,16 +100,16 @@ export default class App extends GenericApp<GenericAppProps, AppState> {
                 <Tabs
                     value={page}
                     onChange={(_e, value: Page) => this.openPage(value)}
+                    variant="scrollable"
                     sx={{ borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
                 >
-                    <Tab
-                        value="time"
-                        label={I18n.t('Time machine')}
-                    />
-                    <Tab
-                        value="runs"
-                        label={I18n.t('Runs')}
-                    />
+                    {PAGES.map(name => (
+                        <Tab
+                            key={name}
+                            value={name}
+                            label={I18n.t(PAGE_LABELS[name])}
+                        />
+                    ))}
                 </Tabs>
                 {opened.includes('time') ? (
                     <div style={style('time')}>
@@ -111,6 +121,22 @@ export default class App extends GenericApp<GenericAppProps, AppState> {
                         <Runs
                             api={api}
                             visible={page === 'runs'}
+                        />
+                    </div>
+                ) : null}
+                {opened.includes('compare') ? (
+                    <div style={style('compare')}>
+                        <Comparison
+                            api={api}
+                            visible={page === 'compare'}
+                        />
+                    </div>
+                ) : null}
+                {opened.includes('data') ? (
+                    <div style={style('data')}>
+                        <DataBrowser
+                            api={api}
+                            visible={page === 'data'}
                         />
                     </div>
                 ) : null}
