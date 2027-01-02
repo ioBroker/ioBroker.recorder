@@ -589,7 +589,7 @@ database that is being written can be damaged, so `warm` should stay.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.6.0 (2027-01-02)
 * (GermanBluefox) Added the page "Comparison" to the admin tab: a week, a month or a year of a state next to the one a year before or directly before, as consumption, time switched on or mean
 * (GermanBluefox) Added the page "Data" to the admin tab: the stored values of every state, as in the data browser of `history`, `sql` and `influxdb`, with export as CSV or JSON
 * (GermanBluefox) Every recorded state gets daily values (minimum, maximum, mean, last value, time switched on, number of changes), which are kept for 10 years, as the basis for the comparison of years
@@ -612,9 +612,6 @@ database that is being written can be damaged, so `warm` should stay.
 ### 0.4.0 (2026-12-25)
 * (GermanBluefox) Added the runs: when which device was on, for how long, and what energy and money it needed, as a list in the admin tab, filtered by several rooms, functions and devices and grouped by function, room, device or day, with a donut of the shares; also for the devices that powerprint recognizes; messages `getRuns`, `getRunDevices` and `rebuildRuns`
 * (GermanBluefox) Updated packages
-
-### 0.3.6 (2026-12-21)
-* (GermanBluefox) An include pattern with the full ID also records duplicates (a temperature in °F next to the one in °C, the target of an alias); before, they were left out if the automatic selection found them too. With a wildcard (`shelly.0.*`) duplicates are always left out
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
