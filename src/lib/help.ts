@@ -16,6 +16,9 @@ export const COMMANDS: { command: string; write: boolean; standard?: string }[] 
     { command: 'getHistory', write: false, standard: 'history.getHistory' },
     { command: 'aggregate', write: false, standard: 'history.aggregate' },
     { command: 'lastChange', write: false, standard: 'history.lastChange' },
+    { command: 'getDailyValues', write: false },
+    { command: 'getDatapoints', write: false },
+    { command: 'getRawEntries', write: false },
     { command: 'getRuns', write: false },
     { command: 'getRunDevices', write: false },
     { command: 'rebuildRuns', write: true },
@@ -75,6 +78,17 @@ catalog of ioBroker (family history): the same names, parameters and answers in 
 - lastChange {id, value?, before?}: when the state last changed (to value): {ts, val}; before: only the values
   before this time. Reason NOT_FOUND if it never had the value; only the newest 10000 stored values are searched:
   limited true = it had it already then.
+- getDailyValues {id, start?, end?}: one row per day of a number or a boolean, kept for 10 years, longer than the
+  single values: {unit, kind, first, last, days: [{day, min, max, avg, last, use, on, changes, hours}]}. start, end:
+  days such as "2026-12-25" (default the last 30 days, at most until yesterday). use = how much a counter rose that day,
+  on = seconds in the active state, hours = hours with data (24 for a complete day). For "more than last month or last
+  year?": ask twice and compare the sums of use or on, or the means of avg, over the same number of days.
+- getDatapoints {}: everything with stored data, also states that are not recorded anymore: {result: [{id, type, name,
+  room, func, category, unit, active, values, daily}]}; values: single values are kept, daily: getDailyValues has it.
+- getRawEntries {id, start?, end?, limit?, offset?, sort?, noTotal?}: the stored values page by page, newest first
+  (sort asc: oldest first), limit default 100, at most 5000: {result: [{ts, val, text?, ack, from?, user?, c?, src}],
+  total}. High-frequency values: the 5 minute intervals {ts (start), val (mean), min, max, last}. To look for something
+  prefer getHistory, aggregate or getEvents.
 - getRuns {start?, end?, room?, func?, category?, device?, groupBy?, limit?}: when which device ran, how long, and
   what it needed: the runs that started in the period (default the last 24 h), newest first: {runs: [{device, name,
   room, func, start, end (null: still running), duration (ms), energy (kWh), cost, maxPower (W)}], total: {count,
@@ -119,6 +133,7 @@ How to talk to the user:
   last ..." lastChange.
 - Only the states the recorder selected are recorded, and only for the retention (first of getTimeline). For a
   missing state say so; enableHistory records it from now on, if the user wants that.
+- "Do we need more energy than last year?", "was this month colder?": getDailyValues; say from when there is data.
 - "When did the washing machine run", "what did it cost", "how long was the light on": getRuns.
 - ackAnomaly, enableHistory, disableHistory, rebuildRuns and simulation.enabled change something: only on the user's
   request.`;

@@ -45,6 +45,20 @@ interface WeekDb {
     insertAggregate: SqliteStatement;
 }
 
+/** A file with the recording of one week */
+export interface WeekFile {
+    fileName: string;
+    key: string;
+    start: number;
+    /** Not included */
+    end: number;
+}
+
+/** A stored value: a row of `ev`, or the 5 minute interval of `agg5` with its mean as value */
+export interface RawRow extends StoredRow {
+    interval?: AggregateRow;
+}
+
 /** The rows of one write that belong to one week file */
 interface WeekGroup {
     ts: number;
@@ -59,6 +73,8 @@ interface MetaStatements {
     setActive: SqliteStatement;
     insertSrc: SqliteStatement;
     getSrc: SqliteStatement;
+    getStatDay: SqliteStatement;
+    getStatHour: SqliteStatement;
 }
 
 export interface RetentionResult {
@@ -107,6 +123,7 @@ function filtersAll(filter: EventFilter | undefined): boolean {
     return filter?.dps?.length === 0 || filter?.srcs?.length === 0;
 }
 
+const STAT_HOUR_COLUMNS = 'ts, dp, how, min, max, avg, last, onSec, changes, updates, maxGap, bf';
 const STAT_DAY_COLUMNS = 'day, dp, min, max, avg, last, onSec, changes, hours';
 const PROFILE_COLUMNS = 'dp, how, n, nVal, mean, m2, pActive, avgChanges, avgUpdates, min, max';
 
@@ -250,6 +267,8 @@ export class Storage {
             setActive: this.meta.prepare('UPDATE dp SET active = ? WHERE id = ?'),
             insertSrc: this.meta.prepare('INSERT INTO src (fromId, userId, kind, comment) VALUES (?, ?, ?, ?)'),
             getSrc: this.meta.prepare('SELECT id FROM src WHERE fromId IS ? AND userId IS ? AND comment IS ?'),
+            getStatDay: this.meta.prepare(`SELECT ${STAT_DAY_COLUMNS} FROM stat_day WHERE day = ? AND dp = ?`),
+            getStatHour: this.meta.prepare(`SELECT ${STAT_HOUR_COLUMNS} FROM stat_hour WHERE ts = ? AND dp = ?`),
         };
 
         for (const row of this.meta.prepare('SELECT * FROM dp').all()) {
@@ -506,7 +525,7 @@ export class Storage {
     }
 
     /** All week files in the data directory, sorted by time */
-    public listWeekFiles(): { fileName: string; key: string; start: number; end: number }[] {
+    public listWeekFiles(): WeekFile[] {
         if (!existsSync(this.dataDir)) {
             return [];
         }
@@ -670,6 +689,74 @@ export class Storage {
         return this.readRange('agg5', dp, from, to, limit, newest).map(rowToAggregate);
     }
 
+    /** Number of events and 5 minute aggregates of one datapoint in `[from, to)` of one week file */
+    public countRawRows(
+        file: WeekFile,
+        dp: number,
+        from: number,
+        to: number,
+    ): {
+        events: number;
+        intervals: number;
+    } {
+        const count = (db: SqliteDatabase, table: 'ev' | 'agg5'): number =>
+            toNumber(
+                db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE dp = ? AND ts >= ? AND ts < ?`).get(dp, from, to)
+                    ?.n,
+            ) ?? 0;
+        let result = { events: 0, intervals: 0 };
+        this.withWeekFile(file, db => {
+            result = { events: count(db, 'ev'), intervals: count(db, 'agg5') };
+        });
+        return result;
+    }
+
+    /**
+     * Events and 5 minute aggregates of one datapoint in `[from, to)` of one week file, in the order of time or, with
+     * `newest`, backwards. Both have an index by datapoint and time: nothing has to be sorted.
+     */
+    public readRawRows(
+        file: WeekFile,
+        dp: number,
+        from: number,
+        to: number,
+        newest: boolean,
+        limit: number,
+        offset: number,
+    ): RawRow[] {
+        const order = newest ? 'DESC' : 'ASC';
+        const where = 'WHERE dp = ? AND ts >= ? AND ts < ?';
+        const sql = `SELECT ts, 0 AS agg, rowid AS r, dp, val, sval, ack, src, NULL AS min, NULL AS max, NULL AS last FROM ev ${where}
+            UNION ALL SELECT ts, 1, rowid, dp, avg, NULL, NULL, NULL, min, max, last FROM agg5 ${where}
+            ORDER BY ts ${order}, agg ${order}, r ${order} LIMIT ? OFFSET ?`;
+        let rows: Row[] = [];
+        this.withWeekFile(file, db => {
+            rows = db.prepare(sql).all(dp, from, to, dp, from, to, limit, offset);
+        });
+        return rows.map(row => {
+            const stored: RawRow = rowToStored(row);
+            if (toNumber(row.agg) === 1) {
+                stored.interval = rowToAggregate({ ...row, avg: row.val });
+            }
+            return stored;
+        });
+    }
+
+    /** Which of these datapoints have events or 5 minute aggregates */
+    public dpsWithValues(ids: number[]): Set<number> {
+        const found = new Set<number>();
+        this.scanWeeks(0, Infinity, true, db => {
+            const statements = ['ev', 'agg5'].map(table => db.prepare(`SELECT dp FROM ${table} WHERE dp = ? LIMIT 1`));
+            for (const id of ids) {
+                if (!found.has(id) && statements.some(statement => statement.get(id))) {
+                    found.add(id);
+                }
+            }
+            return found.size < ids.length;
+        });
+        return found;
+    }
+
     /** The first 5 minute aggregate of a datapoint that starts at or after `ts` */
     public readAggregateFrom(dp: number, ts: number): AggregateRow | null {
         const row = this.readFirstFrom('agg5', dp, ts);
@@ -786,9 +873,7 @@ export class Storage {
     /** The statistics of a datapoint in `[from, to)` */
     public readStatHours(dp: number, from: number, to: number): StoredStatHour[] {
         return this.metaDb
-            .prepare(
-                'SELECT ts, dp, how, min, max, avg, last, onSec, changes, updates, maxGap, bf FROM stat_hour WHERE ts >= ? AND ts < ? AND dp = ?',
-            )
+            .prepare(`SELECT ${STAT_HOUR_COLUMNS} FROM stat_hour WHERE ts >= ? AND ts < ? AND dp = ?`)
             .all(from, to, dp)
             .map(rowToStatHour);
     }
@@ -948,6 +1033,18 @@ export class Storage {
     /** How many rows of the hourly statistics the daily ones of `day` were computed from */
     public countDayHours(day: number): number {
         return toNumber(this.metaDb.prepare('SELECT SUM(hours) AS n FROM stat_day WHERE day = ?').get(day)?.n) ?? 0;
+    }
+
+    /** The daily statistics of one datapoint on one day */
+    public readStatDay(dp: number, day: number): StatDayRow | null {
+        const row = this.statements.getStatDay.get(day, dp);
+        return row ? rowToStatDay(row) : null;
+    }
+
+    /** The statistics of one datapoint in the hour that starts at `ts` */
+    public readStatHour(dp: number, ts: number): StoredStatHour | null {
+        const row = this.statements.getStatHour.get(ts, dp);
+        return row ? rowToStatHour(row) : null;
     }
 
     /** The daily statistics of the days `from` to `to` (both included), in the order of time */

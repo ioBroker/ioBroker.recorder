@@ -9,7 +9,22 @@ import type {
     TimelineRequest,
 } from '../../src/lib/walk-types';
 import type { RunDevicesAnswer, RunsAnswer, RunsRequest } from '../../src/lib/run-types';
+import type {
+    DailyValuesAnswer,
+    DailyValuesRequest,
+    DatapointsAnswer,
+    RawEntriesAnswer,
+    RawEntriesRequest,
+} from '../../src/lib/data-types';
 
+export type {
+    DailyValuesAnswer,
+    DatapointInfo,
+    DayKind,
+    RawEntriesAnswer,
+    RawEntry,
+    StorageTypeName,
+} from '../../src/lib/data-types';
 export type { RunDevicesAnswer, RunEntry, RunGroup, RunGroupBy, RunsAnswer, RunSums } from '../../src/lib/run-types';
 export type {
     EventsAnswer,
@@ -48,6 +63,19 @@ export class RecorderApi {
 
     public runDevices(): Promise<RunDevicesAnswer> {
         return this.call<RunDevicesAnswer>('getRunDevices', {});
+    }
+
+    /** The datapoints with stored data */
+    public datapoints(): Promise<DatapointsAnswer> {
+        return this.call<DatapointsAnswer>('getDatapoints', {});
+    }
+
+    public rawEntries(request: RawEntriesRequest): Promise<RawEntriesAnswer> {
+        return this.call<RawEntriesAnswer>('getRawEntries', request);
+    }
+
+    public dailyValues(request: DailyValuesRequest): Promise<DailyValuesAnswer> {
+        return this.call<DailyValuesAnswer>('getDailyValues', request);
     }
 
     /** True if the instance runs */

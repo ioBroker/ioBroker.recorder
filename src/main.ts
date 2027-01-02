@@ -21,10 +21,13 @@ import {
     type DpFilter,
     type RoleRule,
 } from './lib/filter';
+import type { DailyValuesRequest, RawEntriesRequest } from './lib/data-types';
+import { readDailyValues } from './lib/day-query';
 import { AnomalyDetector, type DetectorHost } from './lib/detector';
 import { COMMANDS, HELP } from './lib/help';
 import { parseHistoryRequest, readHistory, readStoredValues, toTimestamp } from './lib/history';
 import { readPowerprint } from './lib/powerprint';
+import { listDatapoints, readRawEntries } from './lib/raw';
 import { RecorderStore } from './lib/record-store';
 import { claimDataDir, getPair, type RecordedChange } from './lib/redundancy';
 import { buildRunDevices, isIgnored, type RunConfig, type RunDevice, type RunRule } from './lib/run-devices';
@@ -735,6 +738,26 @@ class RecorderAdapter extends utils.Adapter {
                 respond(this.walk(storage => readTimeline(storage, obj.message as TimelineRequest)));
                 break;
 
+            // the stored data: named as in history, sql and influxdb
+            case 'getDatapoints':
+                respond(this.walk(storage => listDatapoints(storage)));
+                break;
+
+            case 'getRawEntries':
+                respond(
+                    this.ofDatapoint(obj.message as RawEntriesRequest | null, (storage, dp, request) =>
+                        readRawEntries(storage, dp, request, {
+                            events: this.buffer,
+                            aggregates: this.aggregator.pending(dp.id),
+                        }),
+                    ),
+                );
+                break;
+
+            case 'getDailyValues':
+                respond(this.ofDatapoint(obj.message as DailyValuesRequest | null, readDailyValues));
+                break;
+
             // presence simulation
             case 'getSimulationPlan':
                 respond(
@@ -854,8 +877,7 @@ class RecorderAdapter extends utils.Adapter {
             return;
         }
         // also datapoints that are not recorded anymore, as long as their data is kept
-        const recordedId = this.dps.has(id) ? id : this.recordedAliases.get(id) || id;
-        const dp = this.dps.get(recordedId) || storage.getDp(recordedId);
+        const dp = this.recordedDp(storage, id);
         let data: IobDataEntry[] = [];
         if (dp) {
             try {
@@ -880,8 +902,7 @@ class RecorderAdapter extends utils.Adapter {
                     return Promise.reject(new Error('The instance is not ready yet'));
                 }
                 // also datapoints that are not recorded anymore, as long as their data is kept
-                const recordedId = this.dps.has(id) ? id : this.recordedAliases.get(id) || id;
-                const dp = this.dps.get(recordedId) || storage.getDp(recordedId);
+                const dp = this.recordedDp(storage, id);
                 const pending = dp ? { events: this.buffer, aggregates: this.aggregator.pending(dp.id) } : null;
                 return Promise.resolve(dp && pending ? readStoredValues(storage, dp, query, pending) : []);
             },
@@ -997,6 +1018,27 @@ class RecorderAdapter extends utils.Adapter {
             this.log.error(`Cannot read the recording: ${(e as Error).message}`);
             return { error: String(e) };
         }
+    }
+
+    /** Answers a question about one datapoint, also one that is not recorded anymore as long as its data is kept */
+    private ofDatapoint<R extends { id?: string }, T>(
+        request: R | null,
+        fn: (storage: Storage, dp: DpInfo, request: R) => T,
+    ): T | { error: string } {
+        const id = request?.id;
+        if (typeof id !== 'string' || !id) {
+            return { error: 'Invalid call: no id' };
+        }
+        return this.walk(storage => {
+            const dp = this.recordedDp(storage, id);
+            return dp ? fn(storage, dp, request) : { error: `${id} is not recorded` };
+        });
+    }
+
+    /** The datapoint with the values of a state: the target of a recorded alias has the ones of the alias */
+    private recordedDp(storage: Storage, id: string): DpInfo | undefined {
+        const recordedId = this.dps.has(id) ? id : this.recordedAliases.get(id) || id;
+        return this.dps.get(recordedId) || storage.getDp(recordedId);
     }
 
     /** Data that is not written yet; the readers include it */

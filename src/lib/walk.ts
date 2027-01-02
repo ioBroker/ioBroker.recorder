@@ -123,7 +123,8 @@ export function stateText(states: string | null, val: ioBroker.StateValue): stri
     return undefined;
 }
 
-function sourceFields(
+/** Who made a change, as far as it is known */
+export function sourceFields(
     storage: Storage,
     src: number | null,
 ): { from?: string; user?: string; c?: string; src: SourceKindName } {

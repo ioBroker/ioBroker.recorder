@@ -34,6 +34,7 @@ import {
     MINUTE,
     SECOND,
 } from '../format';
+import { TABLE_SX, Tile } from './common';
 import { Donut, type DonutItem } from './Donut';
 
 const PERIODS = ['today', 'yesterday', '7d', '30d', 'month', 'lastMonth', 'year', 'custom'] as const;
@@ -185,27 +186,11 @@ function inGroup(run: RunEntry, groupBy: RunGroupBy, key: string): boolean {
     }
 }
 
-const TABLE_SX = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    typography: 'body2',
-    '& th, & td': { px: 1, py: 0.5, textAlign: 'left', verticalAlign: 'top' },
-    '& th': {
-        position: 'sticky',
-        top: 0,
-        zIndex: 1,
-        bgcolor: 'background.paper',
-        color: 'text.secondary',
-        fontWeight: 500,
-        whiteSpace: 'nowrap',
-    },
-    '& .r-num': { textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-    '& .r-time': { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
+const RUNS_SX = {
+    ...TABLE_SX,
     '& .r-group': { cursor: 'pointer', borderTop: 1, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } },
     '& .r-group td': { fontWeight: 600, py: 1 },
     '& .r-group svg': { verticalAlign: 'middle', mr: 0.5 },
-    '& .r-run': { '&:hover': { bgcolor: 'action.hover' } },
-    '& .r-sub': { color: 'text.secondary' },
     // the share of the group in the energy (or the time): one color, the numbers are next to it
     '& .r-bar': { height: 6, borderRadius: '0 4px 4px 0', bgcolor: 'primary.main', mt: 0.5, minWidth: '2px' },
 } as const;
@@ -259,36 +244,6 @@ function RunRow(props: { run: RunEntry; currency: string; withDay: boolean }): R
             </td>
             <td className="r-num">{run.cost === null ? '' : about + formatMoney(run.cost, currency)}</td>
         </tr>
-    );
-}
-
-function Tile(props: { label: string; value: string; hint?: string }): React.JSX.Element {
-    return (
-        <Paper
-            variant="outlined"
-            sx={{ px: 2, py: 1, minWidth: 130 }}
-        >
-            <Typography
-                variant="caption"
-                color="text.secondary"
-            >
-                {props.label}
-            </Typography>
-            <Typography
-                variant="h6"
-                sx={{ lineHeight: 1.2 }}
-            >
-                {props.value}
-            </Typography>
-            {props.hint ? (
-                <Typography
-                    variant="caption"
-                    color="text.secondary"
-                >
-                    {props.hint}
-                </Typography>
-            ) : null}
-        </Paper>
     );
 }
 
@@ -738,7 +693,7 @@ export function Runs(props: { api: RecorderApi; visible: boolean }): React.JSX.E
                 {data?.runs.length ? (
                     <Box
                         component="table"
-                        sx={TABLE_SX}
+                        sx={RUNS_SX}
                     >
                         <thead>
                             <tr>
