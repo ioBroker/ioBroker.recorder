@@ -39,9 +39,28 @@ ein Adapter nur für sich selbst anlegt: `scriptEnabled` von javascript und `#in
 Ein Einschlussmuster (z. B. `*.ForecastDaily.*`) zeichnet sie trotzdem auf.
 
 Die Kategorien Licht, Beschattung, Heizung und Klima, Fenster und Türen, Sicherheit, Schalter und
-Steckdosen, Medien, Wetter und Energie lassen sich jeweils abschalten, aufzeichnen oder zu
+Steckdosen, Medien, Wetter, Energie sowie Boot und Navigation lassen sich jeweils abschalten, aufzeichnen oder zu
 5-Minuten-Werten aggregieren. Bewegung und Anwesenheit sind zum Schutz der Privatsphäre
 standardmäßig **aus**; Energie wird standardmäßig aggregiert.
+
+### Boot und Navigation
+
+Eine Adapterinstanz mit den Instrumenten eines Boots (`nmea`, Signal K) erkennt der recorder an Rollen, die nur ein Boot
+hat: Fahrt durchs Wasser und über Grund, Kurs über Grund, Tiefe und Drift (`value.speed.overwater`,
+`value.speed.overground`, `value.direction.overground`, `value.depth`, `value.drift`, `value.nautical.*`). In einer solchen
+Instanz, und nur dort, gehören auch diese Werte zur Kategorie "Boot und Navigation": der Wind (`value.speed.wind`,
+`value.direction.wind`), der Steuerkurs und die anderen Richtungen, Geschwindigkeiten, Entfernungen (Logge, Entfernung
+zum Wegpunkt), die Position (`value.gps.latitude`, `value.gps.longitude`) und die Drehzahl des Motors (Einheit rpm).
+Dieselben Rollen anderswo sind kein Boot: Der Wind eines Wetteradapters, die Position eines Handys und die Richtung
+eines Rollladenmotors bleiben draußen. Bei einem Alias zählt statt der Instanz der erste Ordner (`alias.0.Boot`).
+
+Die Werte eines Boots ändern sich jede Sekunde und werden bald zu 5-Minuten-Werten aggregiert. Richtungen (Rollen
+`value.direction*` und `value.nautical*` mit der Einheit °) und der Längengrad liegen auf einem Kreis: Mittelwert,
+Minimum und Maximum gehen den kurzen Weg, 350° und 10° ergeben also 0°, nicht 180°. Das Minimum eines Intervalls kann
+dann größer als sein Maximum sein (350 ... 10: der Bogen über Nord), eine ganze Drehung ergibt 0 ... 360. `getHistory`
+aggregiert sie genauso (`average`, `min`, `max`, `minmax`, `percentile`, `quantile`). Die Tageswerte einer Richtung
+haben ihren Mittelwert, aber kein Minimum und Maximum. Das Boot bleibt aus der Anomalieerkennung heraus: Es ist
+unterwegs, seine Werte folgen keiner Woche.
 
 Der Reiter "Vorschau" in den Instanzeinstellungen zeigt schon vor dem Speichern, welche Datenpunkte
 aufgezeichnet würden, mit Begründung und geschätzter Größe. Die Schätzung enthält auch die Statistik, die
@@ -67,6 +86,9 @@ Klasse:
 | `value.brightness`                        | 10 %       | 60 s           | 1 h        |
 | `level.dimmer`, `level.blind`             | 1          | 0 s            | keiner     |
 | `value.power`                             | 5 %        | 60 s           | 15 min     |
+| `value.gps.latitude`, `value.gps.longitude` | 0,0001   | 60 s           | 1 h        |
+| `value.speed`, `value.drift`, `value.depth` | 0,1      | 60 s           | 1 h        |
+| Richtungen in ° (der kurze Weg)           | 1          | 60 s           | 1 h        |
 | andere Zahlen                             | 1 %        | 60 s           | 1 h        |
 
 Der Reiter "Regeln" überschreibt diese Werte pro Rolle. Ein Datenpunkt, der sich plötzlich mehr als

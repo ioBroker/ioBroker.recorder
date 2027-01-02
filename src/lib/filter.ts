@@ -1,3 +1,4 @@
+import { circleOf, DEGREES, shortDelta, type Circle } from './circular';
 import { patternToRegExp } from './patterns';
 import type { RateInfo, RecordedEvent } from './types';
 
@@ -15,6 +16,8 @@ export interface FilterRule {
     minInterval: number;
     /** ms: a change within the dead band is stored after this time; 0: never */
     heartbeat: number;
+    /** A direction or longitude: the change is the short way round (350° → 10° is 20°) */
+    circle?: Circle;
 }
 
 /** How a recorded datapoint is filtered */
@@ -57,7 +60,20 @@ export const DEFAULT_RULES: { roles: string[]; rule: FilterRule }[] = [
     },
     { roles: ['level'], rule: { deadband: 0, relative: false, minInterval: 0, heartbeat: 0 } },
     { roles: ['value.power'], rule: { deadband: 5, relative: true, minInterval: MINUTE, heartbeat: 15 * MINUTE } },
+    // the position of a boat: 0.0001° are 11 m (1 % of the value would be 40 km)
+    {
+        roles: ['value.gps.latitude', 'value.gps.longitude'],
+        rule: { deadband: 0.0001, relative: false, minInterval: MINUTE, heartbeat: HOUR },
+    },
+    // speeds of a boat and of the wind in kn, the depth in m: 1 % of 0.5 kn would be nothing
+    {
+        roles: ['value.speed', 'value.drift', 'value.depth'],
+        rule: { deadband: 0.1, relative: false, minInterval: MINUTE, heartbeat: HOUR },
+    },
 ];
+
+/** Directions in degrees (course, heading, wind); only with the unit °, see `circleOf` */
+export const DIRECTION_RULE: FilterRule = { deadband: 1, relative: false, minInterval: MINUTE, heartbeat: HOUR };
 
 /** All other numbers */
 export const OTHER_NUMBERS: FilterRule = { deadband: 1, relative: true, minInterval: MINUTE, heartbeat: HOUR };
@@ -97,25 +113,31 @@ export function parseRoleRules(config: unknown): RoleRule[] {
 /**
  * The rule for a number without `states`: a role rule of the settings, else the default of the
  * role. An absolute dead band of a value with a range of at most 1 (e.g. a dimmer 0..1) is
- * applied as hundredth.
+ * applied as hundredth. A direction or longitude measures its changes the short way round.
  *
  * @param common common of the state
  * @param common.role the role
+ * @param common.unit the unit
  * @param common.min the minimum, if known
  * @param common.max the maximum, if known
  * @param roleRules the role rules of the settings
  */
 export function filterRuleFor(
-    common: { role?: string; min?: number; max?: number },
+    common: { role?: string; unit?: string; min?: number; max?: number },
     roleRules: RoleRule[] = [],
 ): FilterRule {
     const role = common.role || '';
+    const circle = circleOf(role, common.unit);
     const own = roleRules.find(r => r.pattern.test(role));
     if (own) {
-        return own.rule;
+        return circle ? { ...own.rule, circle } : own.rule;
     }
-    const rule =
+    if (circle === DEGREES) {
+        return { ...DIRECTION_RULE, circle };
+    }
+    const found =
         DEFAULT_RULES.find(d => d.roles.some(r => role === r || role.startsWith(`${r}.`)))?.rule || OTHER_NUMBERS;
+    const rule = circle ? { ...found, circle } : found;
     if (
         !rule.relative &&
         rule.deadband &&
@@ -133,7 +155,7 @@ export function isSignificant(rule: FilterRule, base: number | null, val: number
     if (base === null || val === null) {
         return base !== val;
     }
-    const delta = Math.abs(val - base);
+    const delta = Math.abs(rule.circle ? shortDelta(base, val, rule.circle) : val - base);
     if (!rule.deadband) {
         return delta > 0;
     }

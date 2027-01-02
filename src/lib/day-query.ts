@@ -3,6 +3,7 @@
  * They come from the daily statistics. A day that is over but not condensed yet (until 03:30, or right after an update) is
  * computed from its hours.
  */
+import { circleOf } from './circular';
 import type { DailyValuesAnswer, DailyValuesRequest, DayKind, DayValue } from './data-types';
 import { DayBuilder, dayKey, dayStart, type StatDayRow } from './days';
 import { optionalTime } from './history';
@@ -70,7 +71,9 @@ class DayReader {
     }
 
     private fromHours(day: number): StatDayRow | null {
-        const builder = new DayBuilder(day);
+        const info = this.storage.getDpById(this.dp);
+        const circle = info ? circleOf(info.role, info.unit) : null;
+        const builder = new DayBuilder(day, circle ? new Map([[this.dp, circle]]) : undefined);
         const end = dayStart(day, 1);
         // the hours of all datapoints lie together: only the ones of this datapoint are read
         for (let hour = this.storage.nextStatHour(dayStart(day)); hour !== null && hour < end;) {

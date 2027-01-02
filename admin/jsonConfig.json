@@ -262,6 +262,29 @@
                     "lg": 3,
                     "xl": 3
                 },
+                "catNavigation": {
+                    "type": "select",
+                    "label": "Boat and navigation",
+                    "options": [
+                        {
+                            "value": "off",
+                            "label": "Off"
+                        },
+                        {
+                            "value": "on",
+                            "label": "Record"
+                        },
+                        {
+                            "value": "aggregated",
+                            "label": "Aggregate (5 min)"
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
                 "requireEnum": {
                     "type": "checkbox",
                     "label": "Only states in a room or function",
@@ -531,7 +554,7 @@
                     "type": "textSendTo",
                     "container": "html",
                     "command": "previewSelection",
-                    "jsonData": "{\"retentionDays\": ${Number(data.retentionDays) || 30}, \"requireEnum\": ${!!data.requireEnum}, \"catLight\": \"${data.catLight}\", \"catShading\": \"${data.catShading}\", \"catClimate\": \"${data.catClimate}\", \"catWindows\": \"${data.catWindows}\", \"catMotion\": \"${data.catMotion}\", \"catSecurity\": \"${data.catSecurity}\", \"catSockets\": \"${data.catSockets}\", \"catMedia\": \"${data.catMedia}\", \"catWeather\": \"${data.catWeather}\", \"catEnergy\": \"${data.catEnergy}\", \"includePatterns\": ${JSON.stringify(data.includePatterns || [])}, \"excludePatterns\": ${JSON.stringify(data.excludePatterns || [])}}",
+                    "jsonData": "{\"retentionDays\": ${Number(data.retentionDays) || 30}, \"requireEnum\": ${!!data.requireEnum}, \"catLight\": \"${data.catLight}\", \"catShading\": \"${data.catShading}\", \"catClimate\": \"${data.catClimate}\", \"catWindows\": \"${data.catWindows}\", \"catMotion\": \"${data.catMotion}\", \"catSecurity\": \"${data.catSecurity}\", \"catSockets\": \"${data.catSockets}\", \"catMedia\": \"${data.catMedia}\", \"catWeather\": \"${data.catWeather}\", \"catEnergy\": \"${data.catEnergy}\", \"catNavigation\": \"${data.catNavigation}\", \"includePatterns\": ${JSON.stringify(data.includePatterns || [])}, \"excludePatterns\": ${JSON.stringify(data.excludePatterns || [])}}",
                     "alsoDependsOn": [
                         "retentionDays",
                         "requireEnum",
@@ -545,6 +568,7 @@
                         "catMedia",
                         "catWeather",
                         "catEnergy",
+                        "catNavigation",
                         "includePatterns",
                         "excludePatterns"
                     ],

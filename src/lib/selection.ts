@@ -3,9 +3,12 @@ import ChannelDetector, { type DetectOptions, Types } from '@iobroker/type-detec
 import {
     CATEGORIES,
     ENERGY_STATES,
+    boatScopeOf,
     categoryOfRole,
     categoryOfType,
     isAdapterSetting,
+    isBoatRole,
+    isBoatValue,
     isForecast,
     isNegativeRole,
     type CategoryKey,
@@ -545,6 +548,29 @@ export class DeviceDetection {
 }
 
 /**
+ * The instances that are a boat: they have a state with a role that only the instruments of a boat give (speed through
+ * the water, depth ...). Their wind, heading, speeds and position belong to the category "navigation".
+ *
+ * @param objects all objects
+ * @param keys their IDs
+ * @param ownNamespace the namespace of this instance
+ */
+export function boatScopes(
+    objects: Record<string, ioBroker.Object>,
+    keys: string[],
+    ownNamespace: string,
+): Set<string> {
+    const scopes = new Set<string>();
+    for (const id of keys) {
+        const obj = objects[id];
+        if (obj?.type === 'state' && isBoatRole(obj.common?.role) && !isOwnOrSystem(id, ownNamespace)) {
+            scopes.add(boatScopeOf(id));
+        }
+    }
+    return scopes;
+}
+
+/**
  * Computes which states are recorded. Four levels, a later one overrides an earlier one:
  *
  * 1. type detector: detected devices and the meaning of their states give the category
@@ -576,6 +602,7 @@ export function computeSelection(
         dropped[reason] = (dropped[reason] || 0) + 1;
     };
     const aliasTargets = new Map<string, string>();
+    const boats = boatScopes(objects, keys, config.ownNamespace);
     // States the user named one by one (include rule without wildcard or per-state setting): they are
     // recorded even if another state carries the same values. A wildcard is no such choice.
     const namedByUser = new Set<string>();
@@ -601,6 +628,9 @@ export function computeSelection(
                 const category = categoryOfRole(role);
                 if (category) {
                     candidate = { category: category.key, devType: null, reason: `Role ${role}` };
+                } else if (boats.has(boatScopeOf(id)) && isBoatValue(role, common.unit, common.type)) {
+                    const what = role && role !== 'state' && role !== 'value' ? `Role ${role}` : `Unit ${common.unit}`;
+                    candidate = { category: 'navigation', devType: null, reason: `${what} of a boat` };
                 }
             }
             if (isAdapterSetting(id)) {

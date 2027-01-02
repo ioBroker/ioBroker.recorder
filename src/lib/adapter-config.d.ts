@@ -43,6 +43,8 @@ declare global {
             catWeather: RecorderCategoryMode;
             /** Default aggregated: power meters report every few seconds */
             catEnergy: RecorderCategoryMode;
+            /** The instruments of a boat (nmea, Signal K): wind, speed, course, depth, position */
+            catNavigation: RecorderCategoryMode;
 
             /** Numbers that change more often (per minute, average of an hour) are aggregated */
             highRate: number;

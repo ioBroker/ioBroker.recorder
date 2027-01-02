@@ -7,6 +7,7 @@
  * frequency filter. The rows are marked (`stat_hour.bf = 1`); the baseline takes updates, changes
  * and gaps from the live statistics only (silent sensor, racing datapoint).
  */
+import { circlesOf } from './days';
 import { HourStats, hourFloor, type StatHourRow } from './stats';
 import type { Storage } from './storage';
 import type { KeyframeRow } from './types';
@@ -81,6 +82,11 @@ export async function backfillStatistics(
 ): Promise<BackfillResult | null> {
     const stats = new HourStats(range.from);
     const values = new Map<number, { val: number | null; sval: string | null }>();
+    // directions and longitudes: means and extremes the short way round
+    const circles = circlesOf(storage);
+    for (const [dp, circle] of circles) {
+        stats.setCircle(dp, circle);
+    }
 
     // the values at the start: the keyframe before, and the events after it
     const keyframe = storage.keyframeAtOrBefore(range.from);
@@ -178,6 +184,10 @@ export async function backfillStatistics(
                 change(step.dp, step.ts, step.val, step.sval);
             } else {
                 change(step.dp, step.ts, step.avg, null);
+                if (circles.has(step.dp)) {
+                    // the extremes of the intervals are arcs: the hour has those of its means
+                    continue;
+                }
                 const known = extremes.get(step.dp);
                 extremes.set(step.dp, {
                     min: known ? Math.min(known.min, step.min) : step.min,

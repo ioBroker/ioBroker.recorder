@@ -38,8 +38,26 @@ adapter for itself: `scriptEnabled` of javascript and `#includeInAllQuery` of al
 (e.g. `*.ForecastDaily.*`) records them nevertheless.
 
 The categories light, shading, heating and climate, windows and doors, security, switches and
-sockets, media, weather and energy can each be switched off, recorded or aggregated to 5 minute
-values. Motion and presence are **off** by default for privacy; energy is aggregated by default.
+sockets, media, weather, energy and boat and navigation can each be switched off, recorded or aggregated
+to 5 minute values. Motion and presence are **off** by default for privacy; energy is aggregated by default.
+
+### Boat and navigation
+
+An adapter instance with the instruments of a boat (`nmea`, Signal K) is recognized by roles that only a boat
+has: speed through the water and over ground, course over ground, depth and drift (`value.speed.overwater`,
+`value.speed.overground`, `value.direction.overground`, `value.depth`, `value.drift`, `value.nautical.*`). In such an
+instance, and only there, these belong to the category "Boat and navigation" as well: the wind (`value.speed.wind`,
+`value.direction.wind`), the heading and the other directions, speeds, distances (log, distance to the waypoint), the
+position (`value.gps.latitude`, `value.gps.longitude`) and the speed of the engine (unit rpm). The same roles elsewhere
+are no boat: the wind of a weather adapter, the position of a phone and the direction of a blind motor stay out. For
+an alias the first folder counts instead of the instance (`alias.0.Boat`).
+
+The values of a boat change every second and are soon aggregated to 5 minute values. Directions (roles
+`value.direction*` and `value.nautical*` with the unit °) and the longitude lie on a circle: their means, minima and
+maxima go the short way round, so 350° and 10° give 0°, not 180°. The minimum of an interval can then be larger than
+its maximum (350 ... 10: the arc over north), and a whole turn gives 0 ... 360. `getHistory` aggregates them the same
+way (`average`, `min`, `max`, `minmax`, `percentile`, `quantile`). The daily values of a direction have its mean but
+no minimum or maximum. The boat is left out of the anomaly detection: it travels, so its values follow no week.
 
 The tab "Preview" in the instance settings shows which states would be recorded, with the reason
 and a size estimate, before the settings are saved. The estimate also contains the statistics, which do not
@@ -64,6 +82,9 @@ Not every change is worth storing. Each recorded state gets a class:
 | `value.brightness`                        | 10 %       | 60 s           | 1 h        |
 | `level.dimmer`, `level.blind`             | 1          | 0 s            | none       |
 | `value.power`                             | 5 %        | 60 s           | 15 min     |
+| `value.gps.latitude`, `value.gps.longitude` | 0.0001   | 60 s           | 1 h        |
+| `value.speed`, `value.drift`, `value.depth` | 0.1      | 60 s           | 1 h        |
+| directions in ° (the short way round)     | 1          | 60 s           | 1 h        |
 | other numbers                             | 1 %        | 60 s           | 1 h        |
 
 The tab "Rules" overrides these values per role. A state that suddenly changes more than 60 times
@@ -589,6 +610,10 @@ database that is being written can be damaged, so `warm` should stay.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Added the category "Boat and navigation": wind, speed through the water and over ground, course, heading, depth, position and the speed of the engine of a boat (`nmea`, Signal K), recognized by the roles of its instruments
+* (GermanBluefox) Directions and the longitude are averaged the short way round (350° and 10° give 0°, not 180°) in the 5 minute values, the statistics and `getHistory`
+
 ### 0.6.0 (2027-01-02)
 * (GermanBluefox) Added the page "Comparison" to the admin tab: a week, a month or a year of a state next to the one a year before or directly before, as consumption, time switched on or mean
 * (GermanBluefox) Added the page "Data" to the admin tab: the stored values of every state, as in the data browser of `history`, `sql` and `influxdb`, with export as CSV or JSON

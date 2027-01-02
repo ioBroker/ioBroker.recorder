@@ -3,6 +3,7 @@
  * ones are only kept as long as the anomaly detection reads them. A day is condensed from its hours after it is over, and
  * always before these hours are deleted.
  */
+import { circleOf, normalize, shortDelta, type Circle } from './circular';
 import type { StoredStatHour } from './stats';
 import type { Storage } from './storage';
 
@@ -48,13 +49,37 @@ export function dayStart(day: number, offset = 0): number {
     return new Date(Math.floor(day / 10_000), (Math.floor(day / 100) % 100) - 1, (day % 100) + offset).getTime();
 }
 
-/** Condenses the hours of one day, added in the order of time */
+/**
+ * The circles of the directions and longitudes among the datapoints, for `DayBuilder`.
+ *
+ * @param storage the storage
+ */
+export function circlesOf(storage: Storage): Map<number, Circle> {
+    const circles = new Map<number, Circle>();
+    for (const dp of storage.listDps()) {
+        const circle = circleOf(dp.role, dp.unit);
+        if (circle) {
+            circles.set(dp.id, circle);
+        }
+    }
+    return circles;
+}
+
+/**
+ * Condenses the hours of one day, added in the order of time. A direction or longitude has the mean of its hours the
+ * short way round and no minimum or maximum: the ranges of the hours are arcs, which do not add up to one.
+ */
 export class DayBuilder {
     private readonly days = new Map<number, StatDayRow>();
     /** Hours with a mean */
     private readonly means = new Map<number, number>();
+    /** A direction: the mean of the hour before, on the circle and unwrapped */
+    private readonly previous = new Map<number, { raw: number; unwrapped: number }>();
 
-    public constructor(private readonly day: number) {}
+    public constructor(
+        private readonly day: number,
+        private readonly circles: Map<number, Circle> = new Map(),
+    ) {}
 
     public add({ dp, min, max, avg, last, onSec, changes }: StoredStatHour): void {
         let row = this.days.get(dp);
@@ -62,16 +87,23 @@ export class DayBuilder {
             row = { day: this.day, dp, min: null, max: null, avg: null, last: null, onSec: 0, changes: 0, hours: 0 };
             this.days.set(dp, row);
         }
-        if (min !== null) {
+        const circle = this.circles.get(dp);
+        if (min !== null && !circle) {
             row.min = row.min === null ? min : Math.min(row.min, min);
         }
-        if (max !== null) {
+        if (max !== null && !circle) {
             row.max = row.max === null ? max : Math.max(row.max, max);
         }
         if (avg !== null) {
+            let value = avg;
+            if (circle) {
+                const before = this.previous.get(dp);
+                value = before ? before.unwrapped + shortDelta(before.raw, avg, circle) : avg;
+                this.previous.set(dp, { raw: avg, unwrapped: value });
+            }
             const n = (this.means.get(dp) ?? 0) + 1;
             this.means.set(dp, n);
-            row.avg = (row.avg ?? 0) + (avg - (row.avg ?? 0)) / n;
+            row.avg = (row.avg ?? 0) + (value - (row.avg ?? 0)) / n;
         }
         row.last = last ?? row.last;
         row.onSec += onSec;
@@ -80,7 +112,10 @@ export class DayBuilder {
     }
 
     public rows(): StatDayRow[] {
-        return [...this.days.values()];
+        return [...this.days.values()].map(row => {
+            const circle = this.circles.get(row.dp);
+            return circle && row.avg !== null ? { ...row, avg: normalize(row.avg, circle) } : row;
+        });
     }
 }
 
@@ -101,13 +136,14 @@ export async function condenseDays(
     aborted: () => boolean,
 ): Promise<number | null> {
     const today = dayStart(dayKey(now));
+    const circles = circlesOf(storage);
     let condensed = 0;
     let hour = storage.nextStatHour(0);
     while (hour !== null && hour < today) {
         const day = dayKey(hour);
         const end = dayStart(day, 1);
         if (storage.countStatHours(dayStart(day), end) > storage.countDayHours(day)) {
-            const builder = new DayBuilder(day);
+            const builder = new DayBuilder(day, circles);
             for (let from = dayStart(day); from < end; from += STEP) {
                 for (const row of storage.readStatHourRange(from, Math.min(from + STEP, end))) {
                     builder.add(row);

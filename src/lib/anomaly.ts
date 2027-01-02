@@ -82,6 +82,11 @@ export const RARE_CATEGORIES = new Set(['windowsDoors', 'motion', 'light']);
 export const AWAY_CATEGORIES = new Set(['windowsDoors', 'motion']);
 /** Categories that can be open or on for unusually long */
 export const LONG_CATEGORIES = new Set(['windowsDoors', 'light']);
+/**
+ * Categories without anomalies: a boat travels, so its position, wind and course follow no week, and its instruments
+ * are silent whenever it lies in the harbour with the power off.
+ */
+export const NO_ANOMALY_CATEGORIES = new Set(['navigation']);
 /** Rules that describe a lasting condition; the others are events */
 export const CONDITION_RULES = new Set<AnomalyRule>(['value', 'silent', 'long', 'cold']);
 /** An event (rare activity, racing) stays open this long unless it is acknowledged */
