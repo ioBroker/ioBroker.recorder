@@ -10,6 +10,7 @@ import * as utils from '@iobroker/adapter-core';
 import { sendResponse, type IobDataEntry } from '@iobroker/aggregate';
 
 import { Aggregator } from './lib/aggregator';
+import { circleOf, CIRCULAR_METHODS, normalizeEntries, unwrapEntries, type Circle } from './lib/circular';
 import { DEFAULT_ANOMALY_SETTINGS, isActive, type AnomalySettings, type ColdRule } from './lib/anomaly';
 import { categoryModes } from './lib/categories';
 import {
@@ -605,6 +606,10 @@ class RecorderAdapter extends utils.Adapter {
                 this.dps.set(id, dp);
                 this.reasons.set(id, selected.reason);
                 this.filters.set(dp.id, this.filterOf(id, dp));
+                // directions and longitudes are averaged the short way round
+                const circle = circleOf(dp.role, dp.unit);
+                this.aggregator.setCircle(dp.id, circle);
+                this.stats.setCircle(dp.id, circle);
                 const obj = this.objects[id];
                 const target = obj?.type === 'state' ? faithfulAliasTarget(obj, this.objects) : null;
                 if (target) {
@@ -621,6 +626,7 @@ class RecorderAdapter extends utils.Adapter {
                 this.filter.remove(dp.id);
                 this.filters.delete(dp.id);
                 this.stats.remove(dp.id);
+                this.stats.setCircle(dp.id, null);
             }
             this.dps.delete(id);
             this.reasons.delete(id);
@@ -879,6 +885,7 @@ class RecorderAdapter extends utils.Adapter {
         // also datapoints that are not recorded anymore, as long as their data is kept
         const dp = this.recordedDp(storage, id);
         let data: IobDataEntry[] = [];
+        let circle: Circle | null = null;
         if (dp) {
             try {
                 data = readHistory(storage, dp, options, {
@@ -889,8 +896,39 @@ class RecorderAdapter extends utils.Adapter {
                 sendResponse(this, msg, id, options, `Cannot read the history of ${id}: ${String(e)}`, startTime);
                 return;
             }
+            circle = options.aggregate && CIRCULAR_METHODS.has(options.aggregate) ? circleOf(dp.role, dp.unit) : null;
+        }
+        if (circle) {
+            // a direction: the mean of 350° and 10° is 0°, so the values go the short way round before the aggregation
+            // and back onto the circle afterwards
+            unwrapEntries(data, circle);
+            sendResponse(this.circularSender(circle), msg, id, options, data, startTime);
+            return;
         }
         sendResponse(this, msg, id, options, data, startTime);
+    }
+
+    /**
+     * The adapter for `sendResponse` of a direction: it brings the aggregated values back onto the circle before they
+     * are sent.
+     *
+     * @param circle the circle of the datapoint
+     */
+    private circularSender(circle: Circle): ioBroker.Adapter {
+        const sender = Object.create(this) as ioBroker.Adapter;
+        sender.sendTo = ((
+            to: string,
+            command: string,
+            message: ioBroker.MessagePayload,
+            callback?: ioBroker.MessageCallback | ioBroker.MessageCallbackInfo,
+        ): void => {
+            const result = (message as { result?: unknown } | null)?.result;
+            if (Array.isArray(result)) {
+                normalizeEntries(result as { val: unknown }[], circle);
+            }
+            this.sendTo(to, command, message, callback as ioBroker.MessageCallback);
+        }) as ioBroker.Adapter['sendTo'];
+        return sender;
     }
 
     /** The stored values for `aggregate` and `lastChange`, read as `getHistory` reads them with aggregate none */

@@ -12,6 +12,7 @@ import {
     isLearned,
     isRacing,
     LONG_CATEGORIES,
+    NO_ANOMALY_CATEGORIES,
     longLimit,
     percentile,
     poolProfile,
@@ -292,6 +293,9 @@ export class AnomalyDetector {
                 isRacing(row.changes, baseline, this.settings.racingFactor)
             ) {
                 const dp = storage.getDpById(row.dp);
+                if (NO_ANOMALY_CATEGORIES.has(dp?.category || '')) {
+                    continue;
+                }
                 await this.raise(
                     this.tracker.event(row.dp, 'racing', now, () => ({
                         text: format(this.texts.racing, {
@@ -499,6 +503,9 @@ export class AnomalyDetector {
         const raised: [AnomalyRecord | null, DpInfo][] = [];
         const outdoor = s.cold ? await this.host.outdoorTemperature() : null;
         for (const dp of dps) {
+            if (NO_ANOMALY_CATEGORIES.has(dp.category || '')) {
+                continue;
+            }
             const baseline = this.baselines.get(dp.id);
             const learned = isLearned(baseline, now, s.learnDays);
             const limit = baseline && ratesLearned(baseline, now, s.learnDays) ? silentLimit(baseline, s) : null;
@@ -638,6 +645,9 @@ export class AnomalyDetector {
             return;
         }
         const info = this.host.storage()?.getDpById(dp);
+        if (NO_ANOMALY_CATEGORIES.has(info?.category || '')) {
+            return;
+        }
         await this.raise(
             this.tracker.event(dp, 'racing', this.host.now(), () => ({
                 text: format(this.texts.throttled, { label: info ? labelOf(info) : String(dp), limit }),

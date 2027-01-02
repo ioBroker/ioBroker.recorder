@@ -19,6 +19,7 @@ export const CATEGORIES = [
     'media',
     'weather',
     'energy',
+    'navigation',
 ] as const;
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -32,6 +33,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
     media: 'Media',
     weather: 'Weather',
     energy: 'Energy',
+    navigation: 'Boat',
 };
 
 /** Order of a category in the tiles; unknown ones last */

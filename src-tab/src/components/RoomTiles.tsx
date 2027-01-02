@@ -7,6 +7,7 @@ import {
     Lightbulb,
     MusicNote,
     Power,
+    Sailing,
     Security,
     Sensors,
     Thermostat,
@@ -37,6 +38,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string; fontSize?:
     media: MusicNote,
     weather: WbSunny,
     energy: Bolt,
+    navigation: Sailing,
 };
 
 /** Rows shown per room before "more" */

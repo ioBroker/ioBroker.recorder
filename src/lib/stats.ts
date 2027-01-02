@@ -3,6 +3,8 @@
  * `profile`: 168 hours of the week per datapoint) that the anomaly detection compares with.
  */
 
+import { circularRange, normalize, shortDelta, type Circle } from './circular';
+
 const HOUR = 3_600_000;
 
 /** Local hour of the week: 0 = Monday 00:00 ... 167 = Sunday 23:00 */
@@ -188,6 +190,8 @@ export class ProfileBuilder {
 interface Running {
     /** Current value and since when it counts in this hour */
     val: number | null;
+    /** `val` unwrapped for a direction (350 → 10 is 350 → 370), else `val`: the mean and the extremes are of it */
+    level: number | null;
     since: number;
     integral: number;
     covered: number;
@@ -206,6 +210,7 @@ interface Running {
 /** Collects the statistics of the running hour; `close` at every full hour gives the rows */
 export class HourStats {
     private readonly running = new Map<number, Running>();
+    private readonly circles = new Map<number, Circle>();
 
     public constructor(private hourStart: number) {}
 
@@ -214,6 +219,7 @@ export class HourStats {
         if (!r) {
             r = {
                 val: null,
+                level: null,
                 since: this.hourStart,
                 integral: 0,
                 covered: 0,
@@ -232,6 +238,21 @@ export class HourStats {
     }
 
     /**
+     * Marks a datapoint as a direction or longitude: its mean, minimum and maximum are computed the short way round.
+     * The maximum of an hour may then be smaller than its minimum (350 ... 10). Kept by `remove`.
+     *
+     * @param dp `dp.id`
+     * @param circle its circle, `null` for an ordinary number
+     */
+    public setCircle(dp: number, circle: Circle | null): void {
+        if (circle) {
+            this.circles.set(dp, circle);
+        } else {
+            this.circles.delete(dp);
+        }
+    }
+
+    /**
      * The value when the recording starts.
      *
      * @param dp `dp.id`
@@ -245,6 +266,7 @@ export class HourStats {
             return;
         }
         r.val = val;
+        r.level = val;
         r.min = val;
         r.max = val;
         // a value from within the hour: the time before is unknown
@@ -254,9 +276,9 @@ export class HourStats {
     }
 
     private integrate(r: Running, to: number): void {
-        if (r.val !== null && to > r.since) {
+        if (r.val !== null && r.level !== null && to > r.since) {
             const duration = to - r.since;
-            r.integral += r.val * duration;
+            r.integral += r.level * duration;
             r.covered += duration;
             if (r.val > 0) {
                 r.onMs += duration;
@@ -285,10 +307,17 @@ export class HourStats {
             return;
         }
         r.changes++;
-        if (val !== null) {
-            r.min = r.min === null ? val : Math.min(r.min, val);
-            r.max = r.max === null ? val : Math.max(r.max, val);
+        const circle = this.circles.get(dp);
+        // a direction: every step the short way round
+        const level =
+            val !== null && circle && r.val !== null && r.level !== null
+                ? r.level + shortDelta(r.val, val, circle)
+                : val;
+        if (level !== null) {
+            r.min = r.min === null ? level : Math.min(r.min, level);
+            r.max = r.max === null ? level : Math.max(r.max, level);
         }
+        r.level = level;
         const wasOn = r.val !== null && r.val > 0;
         const isOn = val !== null && val > 0;
         if (isOn && !wasOn) {
@@ -330,13 +359,23 @@ export class HourStats {
         for (const [dp, r] of this.running) {
             this.integrate(r, end);
             if (r.covered > 0 || r.updates > 0) {
+                const circle = this.circles.get(dp);
+                let min = r.min;
+                let max = r.max;
+                let avg = r.covered > 0 ? r.integral / r.covered : null;
+                if (circle) {
+                    if (min !== null && max !== null) {
+                        ({ min, max } = circularRange(min, max, circle));
+                    }
+                    avg = avg === null ? null : normalize(avg, circle);
+                }
                 rows.push({
                     ts: start,
                     dp,
                     how,
-                    min: r.min,
-                    max: r.max,
-                    avg: r.covered > 0 ? r.integral / r.covered : null,
+                    min,
+                    max,
+                    avg,
                     last: r.val,
                     onSec: Math.round(r.onMs / 1000),
                     changes: r.changes,
@@ -350,6 +389,8 @@ export class HourStats {
             r.changes = 0;
             r.updates = 0;
             r.maxGap = 0;
+            // a direction starts the next hour on the circle again
+            r.level = r.val;
             r.min = r.val;
             r.max = r.val;
             r.since = end;

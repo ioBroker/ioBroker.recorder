@@ -55,7 +55,8 @@ gitignored, so `npm run build` must run before `npm pack`.
 | --- | --- |
 | `src/main.ts` | `RecorderAdapter`: object cache, selection runs, subscriptions, value cache, buffer, timers, `onMessage` |
 | `src/lib/selection.ts` | `computeSelection()` (pure, the four levels) and `DeviceDetection` (cached type detector) |
-| `src/lib/categories.ts` | the 10 categories: detector types, recorded state names, fallback roles, negative roles |
+| `src/lib/categories.ts` | the 11 categories: detector types, recorded state names, fallback roles, negative roles; the boat (`BOAT_ROLES`, `isBoatValue`, `boatScopeOf`) |
+| `src/lib/circular.ts` | directions and longitudes: `circleOf(role, unit)`, `normalize`, `shortDelta`, `circularRange`, `unwrapEntries` for `getHistory` |
 | `src/lib/aggregator.ts` | 5 minute aggregates (min, max, mean of samples, last) for class "aggregated" |
 | `src/lib/preview.ts` | size estimate (recording, hourly and daily statistics) and the HTML table of the admin tab "Preview" |
 | `src/lib/filter.ts` | frequency filter: `filterRuleFor` (defaults per role, role rules), `ChangeFilter`, `RateMeter`, `nextRate` |
@@ -151,6 +152,25 @@ state replaced by its alias still covers its °F twin.
 Settings of adapters (`isAdapterSetting`: `javascript.N.scriptEnabled.*`, `alexa2.N.Smart-Home-Devices.*.#includeInAllQuery`)
 are hidden from the type detector, not only dropped afterwards: it took `#includeInAllQuery` for the switch of the
 device and missed `powerState`.
+
+**Boat** (category `navigation`, default on): `boatScopes()` collects the instances (for `alias.N` the first folder,
+`boatScopeOf`) with a state of a role in `BOAT_ROLES` (speed through the water and over ground, course over ground,
+depth, drift, `value.nautical*`), which are also the fallback roles of the category. In such a scope a number without
+a detected device and without a category by its role is taken by `isBoatValue`: `value.direction*` (wind, heading,
+autopilot), `value.speed*` (wind), `value.distance*`, `value.gps.latitude/longitude`, unit rpm. Only there: the same roles
+are the weather, a phone or a motor elsewhere. The type detector finds `location` in nmea channels, but no category has
+that type, so the fallback decides. Checked against the objects of a real boat: 43 states of nmea, nothing of alias,
+shelly or serial-gps.
+
+**Circles** (`circular.ts`): `circleOf` is `DEGREES` for `value.direction*` / `value.nautical*` with unit ° (a
+`value.direction` without unit is a motor: up, down, stop) and `LONGITUDE` for `value.gps.longitude`. `Aggregator` and
+`HourStats` get `setCircle` from `applySelection` (kept by `HourStats.remove`, cleared on removal) and sum the unwrapped
+values, every step the short way round; rows are normalized, `min > max` means the arc over the low end, a whole turn
+gives `low ... low + period`. `DayBuilder` takes the circular mean of the hours and no min/max (arcs do not add up);
+`condenseDays`, `DayReader` and the backfill get the circles from `storage.listDps()` (`circlesOf`), the backfill does not
+combine the extremes of `agg5` for them. `getHistory` unwraps the entries for `CIRCULAR_METHODS` and normalizes the
+result in the `sendTo` of `circularSender` (an `Object.create(this)` for `sendResponse`). `filterRuleFor` adds
+`circle` and uses `DIRECTION_RULE` (1°, absolute) for directions; `isSignificant` measures the short way.
 
 Weather forecasts (`isForecast`, only candidates of the categories weather and climate) are dropped by the role
 (`.forecast.N`) or by the folders: `forecast*` unless `current*` follows (`forecast.current`, `ForecastHourly.Current`
@@ -393,6 +413,8 @@ number of entries it already has of this time as `offset`, so a long export need
     target of its alias) wins over its channel, device and room.
   - `racing`: the hourly changes >= 60 and > `anoRacingFactor` x usual; also every throttling by the
     burst limit (`onThrottle`, no profile needed).
+- **No anomalies** for `NO_ANOMALY_CATEGORIES` (`navigation`): a boat travels, and its instruments are silent in the
+  harbour. `check()`, the hourly racing check and `onThrottle` skip them.
 - **Tracker**: conditions (`value`, `silent`, `long`, `cold`) run until they no longer hold (`endTs`);
   events (`rare`, `racing`) stay open 12 h (`EVENT_OPEN`). At most one anomaly per dp and rule within
   `anoQuietHours`; an acknowledged condition is not raised again before it ended. Restored from the

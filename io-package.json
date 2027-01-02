@@ -212,6 +212,7 @@
     "catMedia": "on",
     "catWeather": "on",
     "catEnergy": "aggregated",
+    "catNavigation": "on",
     "includePatterns": [],
     "excludePatterns": [],
     "highRate": 6,

@@ -10,7 +10,8 @@ export type CategoryKey =
     | 'sockets'
     | 'media'
     | 'weather'
-    | 'energy';
+    | 'energy'
+    | 'navigation';
 
 /** off: not recorded, on: every change (with the frequency filter of milestone 3), aggregated: 5 minute aggregates */
 export type CategoryMode = 'off' | 'on' | 'aggregated';
@@ -26,7 +27,8 @@ export type CategoryConfigKey =
     | 'catSockets'
     | 'catMedia'
     | 'catWeather'
-    | 'catEnergy';
+    | 'catEnergy'
+    | 'catNavigation';
 
 export interface CategoryDefinition {
     key: CategoryKey;
@@ -43,6 +45,67 @@ export interface CategoryDefinition {
 
 /** States of any detected device that belong to the category "energy" */
 export const ENERGY_STATES = ['ELECTRIC_POWER', 'CONSUMPTION'];
+
+/**
+ * Roles that only the instruments of a boat give (NMEA 2000, Signal K): speed through the water and over ground, course
+ * over ground, depth, drift. An instance with one of them is a boat, see `isBoatValue`.
+ */
+export const BOAT_ROLES = [
+    'value.speed.overwater',
+    'value.speed.overground',
+    'value.direction.overground',
+    'value.direction.overwater',
+    'value.depth',
+    'value.drift',
+    'value.nautical',
+];
+
+/** Roles that belong to the boat in an instance that is one: wind, heading, speeds, distances, position */
+const BOAT_VALUE_ROLES = [
+    'value.direction',
+    'value.speed',
+    'value.distance',
+    'value.gps.latitude',
+    'value.gps.longitude',
+];
+/** Units of the engine */
+const BOAT_VALUE_UNIT = /^(rpm|1\/min|u\/min)$/i;
+
+/**
+ * Where a state belongs to: its adapter instance (`nmea.0`), for an alias its first folder (`alias.0.Boat`), as the
+ * aliases of a whole house lie in one instance.
+ *
+ * @param id ID of a state
+ */
+export function boatScopeOf(id: string): string {
+    const parts = id.split('.');
+    return parts.slice(0, parts[0] === 'alias' && parts.length > 3 ? 3 : 2).join('.');
+}
+
+/** Is the role one that only the instruments of a boat give? */
+export function isBoatRole(role: string | undefined): boolean {
+    return !!role && BOAT_ROLES.some(r => roleMatches(role, r));
+}
+
+/**
+ * A value of a boat in an instance that is one (see `BOAT_ROLES`): the wind (`value.speed.wind`, `value.direction.wind`:
+ * the same roles as of the weather, so only here), heading and course, speeds, distances (log, to the waypoint), the
+ * position and the speed of the engine. Elsewhere these roles are no boat: the position of a phone, the direction of
+ * a motor.
+ *
+ * @param role the role
+ * @param unit the unit
+ * @param type `common.type`
+ */
+export function isBoatValue(role: string | undefined, unit: string | undefined, type: string | undefined): boolean {
+    if (type !== 'number') {
+        return false;
+    }
+    if (role && (isBoatRole(role) || BOAT_VALUE_ROLES.some(r => roleMatches(role, r)))) {
+        return true;
+    }
+    return BOAT_VALUE_UNIT.test((unit || '').trim());
+}
 
 export const CATEGORIES: CategoryDefinition[] = [
     {
@@ -179,6 +242,16 @@ export const CATEGORIES: CategoryDefinition[] = [
         types: [Types.electricity],
         states: ENERGY_STATES,
         roles: ['value.power', 'value.energy'],
+    },
+    {
+        key: 'navigation',
+        configKey: 'catNavigation',
+        defaultMode: 'on',
+        label: { en: 'Boat and navigation', de: 'Boot und Navigation' },
+        // no device type of the detector; the other values of a boat by `isBoatValue`
+        types: [],
+        states: [],
+        roles: BOAT_ROLES,
     },
 ];
 
