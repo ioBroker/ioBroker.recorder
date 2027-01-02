@@ -154,6 +154,17 @@ describe('daily values', () => {
         // "energy today"
         assert.strictEqual(riseOf(4, row(0, 6, 6), true), 6);
         assert.strictEqual(riseOf(6, row(0, 6, 4), true), 4);
+        // ... whose first value after midnight is above 0 already, or that still rose a bit after midnight
+        assert.strictEqual(riseOf(20, row(0.8, 20.6, 20.6), true), 20.6);
+        assert.strictEqual(riseOf(20, row(0.2, 20.5, 13), true), 0.5 + 13);
+        assert.strictEqual(riseOf(12, row(0.2, 13.4, 13.39), true), 13.39);
+        // ... that starts anew in the evening or at noon
+        assert.strictEqual(riseOf(0, row(0, 1.3, 0), true), 1.3);
+        assert.strictEqual(riseOf(0.25, row(0, 1.5, 0.5), true), 1.25 + 0.5);
+        assert.strictEqual(riseOf(10, row(0, 20, 10), true), 10 + 10);
+        // ... on the first day, and on a day without sun
+        assert.strictEqual(riseOf(null, row(0, 1.3, 0), true), 1.3);
+        assert.strictEqual(riseOf(0, row(0, 0, 0), true), 0);
         // a corrected reading
         assert.strictEqual(riseOf(1000, row(999.5, 1000, 999.5), false), -0.5);
         assert.strictEqual(riseOf(null, row(3, 8, 8), false), 5);
@@ -170,6 +181,14 @@ describe('daily values', () => {
         const answer = readDailyValues(storage, today, {}, at(12, 11, 5));
         assert.strictEqual(answer.kind, 'counter');
         assert.deepStrictEqual(uses(answer), days);
+
+        // a solar system that starts anew at 21:50, one day without sun, then two days without data
+        const solar = storage.upsertDp(definition('a.0.solar', { unit: 'kWh' }), at(12, 1));
+        store(solar, 20261201, [1.25, 1.5, 0, 0.75, null, null, 1.5, 1].map(max => max === null ? null : [0, max, 0]));
+        const sun = readDailyValues(storage, solar, {}, at(12, 9, 5));
+        assert.strictEqual(sun.kind, 'counter');
+        assert.deepStrictEqual(uses(sun), [1.25, 1.5, 0, 0.75, 1.5, 1]);
+        assert.ok(sun.days.every(day => day.gap === undefined));
     });
 
     it('recognizes what the values of a datapoint are', () => {
@@ -185,6 +204,15 @@ describe('daily values', () => {
         assert.strictEqual(kind({ role: 'value.power.consumption' }, rising), 'counter');
         // the charge of a battery
         assert.strictEqual(kind({ unit: 'kWh' }, waving), 'level');
+        // a tank from which seldom something is taken out, also one that is never used
+        const still = [...Array(10).keys()].map(() => [250, 250, 250]);
+        const tank = still.map((day, i) => (i < 6 ? day : [248, 248, 248]));
+        assert.strictEqual(kind({ unit: 'l' }, tank), 'level');
+        assert.strictEqual(kind({ unit: 'l', role: 'value.fill' }, still), 'level');
+        assert.strictEqual(kind({ unit: 'l' }, still), 'counter');
+        // a light that loses a bit of its reading with a restart
+        const light = [100, 130, 129.6, 180, 210, 209.5, 240, 260, 259.7, 300].map(last => [last, last, last]);
+        assert.strictEqual(kind({ unit: 'Wh', role: 'value.energy.consumed' }, light), 'counter');
         assert.strictEqual(kind({ unit: 'W', role: 'value.power' }, rising), 'level');
         assert.strictEqual(kind({ unit: '°C' }, waving), 'level');
         assert.strictEqual(kind({ type: 'boolean', category: 'sockets' }, waving), 'duration');
