@@ -237,6 +237,22 @@ function metaSchemaV6(db: SqliteDatabase): void {
         CREATE UNIQUE INDEX IF NOT EXISTS src_from_user_comment ON src(fromId, userId, comment);`);
 }
 
+/** Version 7: daily statistics, kept for years, while `stat_hour` is only kept as long as the profiles need it */
+const META_SCHEMA_V7 = `
+CREATE TABLE IF NOT EXISTS stat_day (
+    day     INTEGER NOT NULL,            -- local day as number, e.g. 20270102
+    dp      INTEGER NOT NULL,
+    min     REAL,
+    max     REAL,
+    avg     REAL,                        -- mean of the hours
+    last    REAL,                        -- value at the end of the day
+    onSec   INTEGER,                     -- seconds with a value > 0 (on, open)
+    changes INTEGER,
+    hours   INTEGER NOT NULL,            -- hours with statistics
+    PRIMARY KEY (day, dp)
+) WITHOUT ROWID;
+`;
+
 /** A migration: SQL, or a function for what SQL cannot say */
 type Migration = string | ((db: SqliteDatabase) => void);
 
@@ -248,6 +264,7 @@ const META_MIGRATIONS: Migration[] = [
     META_SCHEMA_V4,
     META_SCHEMA_V5,
     metaSchemaV6,
+    META_SCHEMA_V7,
 ];
 const EVENTS_MIGRATIONS = [EVENTS_SCHEMA_V1];
 

@@ -57,12 +57,13 @@ gitignored, so `npm run build` must run before `npm pack`.
 | `src/lib/selection.ts` | `computeSelection()` (pure, the four levels) and `DeviceDetection` (cached type detector) |
 | `src/lib/categories.ts` | the 10 categories: detector types, recorded state names, fallback roles, negative roles |
 | `src/lib/aggregator.ts` | 5 minute aggregates (min, max, mean of samples, last) for class "aggregated" |
-| `src/lib/preview.ts` | size estimate (recording, and the statistics that are kept for a year) and the HTML table of the admin tab "Preview" |
+| `src/lib/preview.ts` | size estimate (recording, hourly and daily statistics) and the HTML table of the admin tab "Preview" |
 | `src/lib/filter.ts` | frequency filter: `filterRuleFor` (defaults per role, role rules), `ChangeFilter`, `RateMeter`, `nextRate` |
 | `src/lib/walk.ts` | walk into the past: `readSnapshot`, `readChanges` (replay), `readEventList` (journal), `readTimeline` |
 | `src/lib/walk-types.ts` | request and answer types of `getSnapshot` / `getEvents` / `getTimeline`, also imported by the tab |
 | `src/lib/simulation.ts` | presence simulation, pure: `isSimulatable`, `collectActions`, noon-to-noon days, `pickSourceDay`, `planDay`, `sunsetOf` |
 | `src/lib/stats.ts` | `HourStats` (statistics of the running hour per dp), `ProfileBuilder` (profiles and baselines row by row, Welford), `hourOfWeek` (local, Monday 0) |
+| `src/lib/days.ts` | daily statistics for years: `condenseDays` (hours of a day into `stat_day`), `trimHours`, `dayKey` (20270102) |
 | `src/lib/backfill.ts` | statistics of the past from the recording: `backfillRange`, `backfillStatistics` |
 | `src/lib/anomaly.ts` | anomaly rules, pure: `poolProfile`, `unusualValue`, `rareActivity`, `silentLimit`, `longLimit`, `isRacing`, `AnomalyTracker` (quiet time, ack) |
 | `src/lib/detector.ts` | `AnomalyDetector` behind `DetectorHost`: hourly rows, `prepare` (backfill), daily rebuild, minute check, texts en/de, `renderInfo` |
@@ -94,7 +95,7 @@ gitignored, so `npm run build` must run before `npm pack`.
 - Data directory: `utils.getAbsoluteInstanceDataDir(this)` = `iobroker-data/recorder.0/`.
 - `meta.sqlite`: tables `dp` (master data; `dp.id` is the key used everywhere), `src` (deduplicated
   `from`/`user`/`comment`; `comment` is `state.c` of sources of kind script only, `sourceComment`: javascript
-  writes the script there; schema v6), `rate` (measured changes per minute, high-frequency flag; schema v2), `stat_hour`,
+  writes the script there; schema v6), `stat_day` (schema v7), `rate` (measured changes per minute, high-frequency flag; schema v2), `stat_hour`,
   `profile`, `baseline`, `anomaly` (M6, schema v3 to v5). Schema changes are migrations in `schema.ts` (`META_MIGRATIONS`), one per
   version in `PRAGMA user_version`; SQL, or a function where SQL is not enough (v6: ADD COLUMN only if missing).
 - `ev-YYYY-Www.sqlite`: `ev` (events), `keyframe`, `agg5` (M3). Weeks are **UTC** (Monday 00:00 UTC),
@@ -311,7 +312,13 @@ tab (`Runs.tsx`), answered by `getRuns`.
 - **Statistics** (`HourStats`, always, also with `anomalies` off): per dp and hour the time-weighted
   mean, min, max, last, seconds active (`isActive`: truthy number), changes, updates (every
   `onStateChange`, also unchanged values) and the longest gap between updates. Closed at every full
-  hour into `stat_hour` (kept `STATISTICS_DAYS` = 365). A restart loses the running hour.
+  hour into `stat_hour` (kept `PROFILE_WEEKS` = 8 weeks, whole days). A restart loses the running hour.
+- **Daily statistics** (`stat_day`, schema v7, `days.ts`): one row per dp and local day (`day` = 20270102, one year
+  before is 10000 less), kept `DAY_STATISTICS_YEARS` = 10 years, for the comparison of years (not shown anywhere yet).
+  `condense` runs after every rebuild: `condenseDays` computes each day that is over and has more rows in
+  `stat_hour` than `SUM(hours)` in `stat_day` (so hours that came later from the backfill or the other host count), and
+  only then `trimHours` deletes. A row from more hours is never replaced by one from fewer. Measured: 1500 dps,
+  63 days in 24 s (once after the update), longest block 0.12 s; a normal day below 1 s. 64 bytes per row.
 - **Tables** (schema v5): `stat_hour` is `WITHOUT ROWID` with `PRIMARY KEY (ts, dp)`, clustered by
   time: the hourly rows and the backfill are appended (few pages, small WAL; a key `(dp, ts)` costs
   ~1500 scattered pages per hour), index `(bf, ts)` for `statHourBounds`. `profile` is
@@ -404,7 +411,7 @@ writes (states, objects); it must not notify or send anything by itself: `isActi
   start to the next full hour (`getCompleteFrom`: `stat_hour` of the running hour is lost with a restart). The
   numbers `dp.id` / `src.id` differ on both hosts, everything goes with the object ID. Series: `datapoints`
   (first, the others need them), `events`, `aggregates:<oid>` (own index by dp), `keyframes`, `statistics`,
-  `anomalies`, `runs`. An interval belongs to the time at which it is over. A page contains all values with its
+  `days`, `anomalies`, `runs`. An interval belongs to the time at which it is over. A page contains all values with its
   last time. Writing the same twice changes nothing.
 - **Runs**: the ones of the other host replace the ones they overlap with, except complete own ones; the tracker
   of a running device continues from the state of the other host (`exportRuns`, `adoptRuns`).

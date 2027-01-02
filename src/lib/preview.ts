@@ -1,5 +1,6 @@
 import { categoryLabel, type SelectedDp, type SelectionResult } from './selection';
-import { STATISTICS_DAYS, WEEK_HOURS } from './stats';
+import { DAY_STATISTICS_YEARS } from './days';
+import { PROFILE_WEEKS, WEEK_HOURS } from './stats';
 import { DpClass } from './types';
 
 /** Measured size of one row incl. indexes (load test of milestone 1) */
@@ -9,6 +10,8 @@ const KEYFRAME_BYTES = 35;
 /** One row per datapoint and hour in `stat_hour`, and per datapoint and hour of the week in `profile` */
 const STATISTICS_BYTES = 70;
 const PROFILE_BYTES = 42;
+/** One row per datapoint and day in `stat_day` (measured) */
+const DAY_BYTES = 64;
 /** Assumed changes per day of a datapoint without measured data */
 const DEFAULT_CHANGES: Record<DpClass, number> = {
     [DpClass.Discrete]: 20,
@@ -25,15 +28,17 @@ export interface SizeEstimate {
     mbPerMonth: number;
     /** MB of the recording for the configured retention */
     mbRetention: number;
-    /** MB of the statistics of the anomaly detection, when they reach back `STATISTICS_DAYS` */
+    /** MB of the statistics of the anomaly detection, when they reach back `PROFILE_WEEKS` */
     mbStatistics: number;
+    /** MB of the daily statistics per year */
+    mbDaysPerYear: number;
     /** How many datapoints have measured rates (the others are assumed) */
     measured: number;
 }
 
 /**
- * Estimates the database size of a selection. The statistics of the anomaly detection are collected for every
- * datapoint and kept for a year, whatever the retention of the recording is.
+ * Estimates the database size of a selection. The hourly statistics of the anomaly detection (kept for 8 weeks) and the
+ * daily ones (kept for years) are collected for every datapoint, whatever the retention of the recording is.
  *
  * @param selected the selected datapoints
  * @param changesPerDay measured changes per day by object ID (from the recorded data)
@@ -59,13 +64,15 @@ export function estimateSize(
         bytesPerDay += 24 * KEYFRAME_BYTES;
     }
     const statisticsPerDay = selected.length * 24 * STATISTICS_BYTES;
+    const daysPerDay = selected.length * DAY_BYTES;
     const profiles = selected.length * WEEK_HOURS * PROFILE_BYTES;
     const mb = (bytes: number): number => Math.round(bytes / 1_048_576);
     return {
         count: selected.length,
-        mbPerMonth: mb((bytesPerDay + statisticsPerDay) * 30),
+        mbPerMonth: mb((bytesPerDay + statisticsPerDay + daysPerDay) * 30),
         mbRetention: mb(bytesPerDay * retentionDays),
-        mbStatistics: mb(statisticsPerDay * STATISTICS_DAYS + profiles),
+        mbStatistics: mb(statisticsPerDay * PROFILE_WEEKS * 7 + profiles),
+        mbDaysPerYear: mb(daysPerDay * 365),
         measured,
     };
 }
@@ -73,8 +80,9 @@ export function estimateSize(
 const TEXTS = {
     en: {
         summary:
-            '%count states, about %month MB per month. Final size about %total MB: %retention MB recording (%days days) ' +
-            'and %statistics MB statistics for the anomaly detection (1 year)',
+            '%count states, about %month MB per month. Size about %total MB: %retention MB recording (%days days) ' +
+            'and %statistics MB statistics for the anomaly detection (%weeks weeks). ' +
+            'In addition about %yearly MB of daily values per year (kept for %years years)',
         measured: 'Rates measured for %measured states, assumed for the others.',
         duration: 'Examined %examined states in %ms ms.',
         dropped: 'Not recorded',
@@ -103,8 +111,9 @@ const TEXTS = {
     },
     de: {
         summary:
-            '%count Datenpunkte, ca. %month MB pro Monat. Endgültige Größe ca. %total MB: %retention MB Aufzeichnung (%days Tage) ' +
-            'und %statistics MB Statistik für die Anomalieerkennung (1 Jahr)',
+            '%count Datenpunkte, ca. %month MB pro Monat. Größe ca. %total MB: %retention MB Aufzeichnung (%days Tage) ' +
+            'und %statistics MB Statistik für die Anomalieerkennung (%weeks Wochen). ' +
+            'Dazu ca. %yearly MB Tageswerte pro Jahr (%years Jahre aufbewahrt)',
         measured: 'Raten für %measured Datenpunkte gemessen, für die übrigen geschätzt.',
         duration: '%examined Datenpunkte in %ms ms geprüft.',
         dropped: 'Nicht aufgezeichnet',
@@ -151,6 +160,9 @@ export function summaryText(estimate: SizeEstimate, retentionDays: number, lang:
         statistics: estimate.mbStatistics,
         total: estimate.mbRetention + estimate.mbStatistics,
         days: retentionDays,
+        weeks: PROFILE_WEEKS,
+        yearly: estimate.mbDaysPerYear,
+        years: DAY_STATISTICS_YEARS,
     });
 }
 
